@@ -25,7 +25,8 @@ async def test_saved_result_reaches_kafka_with_stable_identity(
     db, cmd = executor_database, command()
     await accept(db, cmd)
     claim = await claim_next(db, 60)
-    assert await finish_claim(db, claim, ExecutionResult(outcome, "TEST_RESULT"))
+    result = ExecutionResult(outcome, "TEST_RESULT", fallback_allowed=outcome == "failed")
+    assert await finish_claim(db, claim, result, duration_ms=137)
     consumer = AIOKafkaConsumer(
         bootstrap_servers=bootstrap,
         group_id="tbpo22-" + uuid4().hex,
@@ -54,6 +55,10 @@ async def test_saved_result_reaches_kafka_with_stable_identity(
             while len(received) < 2:
                 record = await consumer.getone()
                 if record.key == str(cmd.payment_id).encode():
+                    assert dict(record.headers) == {
+                        "fallback_allowed": b"true" if outcome == "failed" else b"false",
+                        "duration_ms": b"137",
+                    }
                     received.append(decode_attempt_result(record.value))
         assert received[0] == received[1]
         result = received[0]

@@ -82,6 +82,8 @@ class OutboxMessage(Base):
     )
     state_version: Mapped[int] = mapped_column(server_default="1")
     topic: Mapped[str] = mapped_column(String(255))
+    fallback_allowed: Mapped[bool] = mapped_column(server_default="false")
+    duration_ms: Mapped[int | None] = mapped_column()
     message_key: Mapped[str] = mapped_column(String(36))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

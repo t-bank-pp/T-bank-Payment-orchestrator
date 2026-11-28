@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from executor.channel_a import ChannelReply
+from executor.http_channel import PRE_ACCEPTANCE_HEADER
 
 
 class DemoSettings(BaseSettings):
@@ -72,6 +73,10 @@ class DemoStore:
                         raise HTTPException(409, "Attempt ID already used with different data")
                     result = ChannelReply.model_validate_json(row[1])
                 else:
+                    if request.recipient == "demo-unavailable":
+                        raise HTTPException(
+                            503, "Operation not accepted", headers={PRE_ACCEPTANCE_HEADER: "false"}
+                        )
                     declined = request.recipient == "demo-decline"
                     result = ChannelReply(
                         attempt_id=request.attempt_id,
