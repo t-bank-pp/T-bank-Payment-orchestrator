@@ -36,10 +36,14 @@ idna==3.20
     # via
     #   anyio
     #   httpx
+jinja2==3.1.6
+    # via tbank-payment (pyproject.toml)
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
-    # via mako
+    # via
+    #   jinja2
+    #   mako
 opentelemetry-api==1.45.1
     # via fastapi
 pydantic==2.14.1

@@ -11,7 +11,7 @@
 - [Сравнение cheapest/weighted, seed 20261201](docs/routing-comparison.md) · [данные и снимки решений](docs/routing-comparison.json)
 - [Проверки, группы и отчёты CI](TESTING.md)
 - [Executor: исполнение и lease](services/executor/EXECUTION.md) · [сверка и callbacks](services/executor/RESULTS.md) · [каналы A/B/C](services/executor/CHANNELS.md)
-- Панель: [TBPO-46](https://kulickk.atlassian.net/browse/TBPO-46), реализация ещё не опубликована. Сейчас платёж и объяснение маршрута доступны через GET и Swagger. После объединения панели сюда добавляется её проверенный URL; итоговая приёмка TBPO-49 зависит от этого.
+- [Панель платежей на локальном стенде](http://127.0.0.1:8000/panel/payments) — фильтр по статусу, попытки и причины выбора маршрута.
 
 ## Схема системы
 

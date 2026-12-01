@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Платежи{% endblock %} · Payment</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f7;color:#192529;font:16px/1.55 Inter,"Segoe UI",sans-serif}
+header{background:#172a2d;color:white}header div,main{width:min(1160px,94%);margin:auto}header div{padding:16px 0;font-weight:700}
+main{padding:32px 0 64px}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.12;letter-spacing:-.04em;margin:18px 0}h2{font-size:1.45rem}h3{margin:.25em 0}
+a{color:#08695d;text-underline-offset:3px}a:focus-visible,summary:focus-visible{outline:3px solid #bc7600;outline-offset:3px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}nav a{background:white;padding:6px 13px;border:1px solid #cad3d1;border-radius:20px;text-decoration:none}
+nav a[aria-current]{background:#164d45;color:white}.card{padding:clamp(14px,3vw,26px);background:white;border:1px solid #d8dedd;border-radius:12px;margin:15px 0}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:11px 10px;border-bottom:1px solid #dee4e2;vertical-align:top}th{font-size:.85rem;color:#435954}
+.badge{display:inline-block;border-radius:6px;padding:2px 9px;background:#e8edee;white-space:nowrap}.succeeded{background:#d3efe0;color:#135731}.failed,.needs_review,.unknown{background:#fff0d4;color:#703f06}
+code{font-size:.9em;overflow-wrap:anywhere}p{overflow-wrap:anywhere}summary{cursor:pointer;color:#08695d}
+</style></head><body><header><div>Payment Orchestrator</div></header>
+<main>{% block content %}{% endblock %}</main></body></html>

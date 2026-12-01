@@ -1,0 +1,14 @@
+{% macro route(d) %}
+{% if d and 'selected_channel' in d %}
+<p><strong>{{ 'Выбран канал ' ~ d.selected_channel if d.selected_channel else 'Нет доступного канала' }}</strong>
+{% if d.strategy %} · {{ labels.get(d.strategy, d.strategy) }}{% endif %}{% if d.probe %} · Пробная попытка{% endif %}</p>
+{% if d.transition_reason %}<p>Причина перехода: {{ labels.get(d.transition_reason, d.transition_reason) }}</p>{% endif %}
+{% if d.candidates %}<div class="scroll"><table>
+<thead><tr><th>Канал</th><th>Решение</th><th>Комиссия, ₽</th>{% if d.strategy == 'weighted' %}<th>Оценка</th>{% endif %}</tr></thead><tbody>
+{% for name, candidate in d.candidates|dictsort %}<tr><td>{{ name }}</td>
+<td>{% if candidate.excluded %}{% for reason in candidate.excluded %}{{ labels.get(reason, reason) }}{% if not loop.last %}; {% endif %}{% endfor %}
+{% elif name == d.selected_channel %}Выбран{% else %}Допустим, уступил при выборе{% endif %}</td>
+<td>{{ candidate.cost_minor|money }}</td>{% if d.strategy == 'weighted' %}<td>{{ '%.4f'|format(candidate.score) if candidate.score is defined else '—' }}</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% else %}<p>Снимок решения не сохранён. Причины выбора канала и исключения альтернатив недоступны.</p>{% endif %}
+{% endmacro %}

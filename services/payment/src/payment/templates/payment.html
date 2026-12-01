@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "route.html" import route %}
+{% block title %}{{ 'Платёж ' ~ payment.id if payment else 'Платёж не найден' }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('panel_payments') }}">← Все платежи</a>
+{% if not payment %}<h1>Платёж не найден</h1>{% else %}
+<h1>{{ payment.amount_minor|money }} {{ payment.currency }}</h1>
+<p><span class="badge {{ payment.status }}">{{ statuses[payment.status] }}</span> · Получатель: {{ payment.recipient }}</p>
+<p>Платёж <code>{{ payment.id }}</code></p>
+{% if not attempts or payment.routing_decision != attempts[-1].decision %}
+<section class="card"><h2>Последнее решение о маршруте</h2>{{ route(payment.routing_decision) }}</section>{% endif %}
+<h2>История попыток</h2>
+{% for a in attempts %}<article class="card">
+<h3>Попытка {{ a.number }} · Канал {{ a.channel_id }}</h3>
+<p>Ответ канала: <span class="badge {{ a.outcome or '' }}">{{ labels.get(a.outcome, 'Ожидается ответ') }}</span>
+{% if a.reason_code %} · {{ labels.get(a.reason_code, a.reason_code) }}{% if a.reason_code in labels %} (<code>{{ a.reason_code }}</code>){% endif %}{% endif %}
+{% if a.duration_ms is not none %} · {{ a.duration_ms }} мс{% endif %}</p>
+{% if a.provider_operation_id %}<p>Операция канала: <code>{{ a.provider_operation_id }}</code></p>{% endif %}
+<details open><summary>Как выбран маршрут</summary>{{ route(a.decision) }}</details>
+</article>{% else %}<p>Попыток пока нет.</p>{% endfor %}
+{% endif %}{% endblock %}

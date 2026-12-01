@@ -16,6 +16,7 @@ dependencies = [
   "pydantic-settings>=2.7,<3",
   "aiokafka>=0.12,<1",
   "httpx>=0.27,<1",
+  "Jinja2==3.1.6",
 ]
 
 [project.optional-dependencies]
@@ -28,6 +29,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["services/payment/src"]
+
+[tool.setuptools.package-data]
+payment = ["templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["services/payment/tests", "services/executor/tests", "libs/contracts/tests"]
