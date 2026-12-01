@@ -17,7 +17,7 @@ class Sender:
     def __init__(self):
         self.messages = []
 
-    async def send_and_wait(self, topic, value, *, key):
+    async def send_and_wait(self, topic, value, *, key, headers):
         self.messages.append((topic, value, key))
 
 
@@ -42,9 +42,9 @@ async def test_ack_precedes_published_commit(executor_database):
     message = await seed_result(db)
 
     class InspectingSender(Sender):
-        async def send_and_wait(self, topic, value, *, key):
+        async def send_and_wait(self, topic, value, *, key, headers):
             assert (await get_message(db, message.id)).published_at is None
-            await super().send_and_wait(topic, value, key=key)
+            await super().send_and_wait(topic, value, key=key, headers=headers)
 
     sender = InspectingSender()
     assert await publish_next(db, sender, 2)
@@ -62,8 +62,8 @@ async def test_failed_send_is_retried_with_identical_event(executor_database, fa
     message = await seed_result(db)
 
     class FailingSender(Sender):
-        async def send_and_wait(self, topic, value, *, key):
-            await super().send_and_wait(topic, value, key=key)
+        async def send_and_wait(self, topic, value, *, key, headers):
+            await super().send_and_wait(topic, value, key=key, headers=headers)
             if failure == "error":
                 raise ConnectionError("Kafka unavailable")
             if failure == "cancel":
@@ -104,8 +104,8 @@ async def test_publishers_skip_locked_results(executor_database):
     entered, release = asyncio.Event(), asyncio.Event()
 
     class BlockingSender(Sender):
-        async def send_and_wait(self, topic, value, *, key):
-            await super().send_and_wait(topic, value, key=key)
+        async def send_and_wait(self, topic, value, *, key, headers):
+            await super().send_and_wait(topic, value, key=key, headers=headers)
             entered.set()
             await release.wait()
 

@@ -1,4 +1,5 @@
 import asyncio
+import random
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -14,11 +15,28 @@ class ExecutionResult:
     reason_code: str
     provider_operation_id: str | None = None
     payload: dict[str, Any] | None = None
+    fallback_allowed: bool = False
+
+
+PRE_ACCEPTANCE_HEADER = "X-Operation-Accepted"
+
+
+def connection_refused(exc: BaseException) -> bool:
+    while True:
+        if isinstance(exc, BaseExceptionGroup):
+            return all(connection_refused(cause) for cause in exc.exceptions)
+        if isinstance(exc, ConnectionRefusedError):
+            return True
+        cause = exc.__cause__ or exc.__context__
+        if cause is None:
+            return False
+        exc = cause
 
 
 class HttpChannel(ABC):
-    def __init__(self, client: httpx.AsyncClient, timeout: float):
+    def __init__(self, client: httpx.AsyncClient, timeout: float, max_concurrent: int = 4):
         self.client, self.timeout = client, timeout
+        self.slots = asyncio.Semaphore(max_concurrent)
 
     async def _request(
         self,
@@ -31,14 +49,29 @@ class HttpChannel(ABC):
     ) -> ExecutionResult:
         try:
             async with asyncio.timeout(self.timeout):
-                response = await self.client.request(
-                    method,
-                    path,
-                    json=body,
-                    headers=headers,
-                    timeout=self.timeout,
-                )
-            return self._read_reply(command, response)
+                delays = iter((0.1, 0.2))
+                while True:
+                    try:
+                        async with self.slots:
+                            response = await self.client.request(
+                                method, path, json=body, headers=headers, timeout=self.timeout
+                            )
+                    except httpx.ConnectError as exc:
+                        if method != "POST" or not connection_refused(exc):
+                            raise
+                        reason = "CHANNEL_CONNECTION_REFUSED"
+                    else:
+                        if not (
+                            method == "POST"
+                            and response.status_code == 503
+                            and response.headers.get(PRE_ACCEPTANCE_HEADER) == "false"
+                        ):
+                            return self._read_reply(command, response)
+                        reason = "CHANNEL_NOT_ACCEPTED"
+                    delay = next(delays, None)
+                    if delay is None:
+                        return ExecutionResult("failed", reason, fallback_allowed=True)
+                    await asyncio.sleep(delay + random.uniform(0, 0.05))
         except (TimeoutError, httpx.TimeoutException):
             return ExecutionResult("unknown", "CHANNEL_TIMEOUT")
         except httpx.RequestError:

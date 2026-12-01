@@ -44,7 +44,7 @@ async def channel_clients(
                 )
             )
         yield {
-            "A": ChannelA(clients[0], timeout),
-            "B": ChannelB(clients[1], timeout),
-            "C": ChannelC(clients[2], timeout),
+            "A": ChannelA(clients[0], timeout, settings.channel_max_concurrent),
+            "B": ChannelB(clients[1], timeout, settings.channel_max_concurrent),
+            "C": ChannelC(clients[2], timeout, settings.channel_max_concurrent),
         }

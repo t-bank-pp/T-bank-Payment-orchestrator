@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 
 
 class MessageSender(Protocol):
-    async def send_and_wait(self, topic: str, value: bytes, *, key: bytes) -> object: ...
+    async def send_and_wait(
+        self, topic: str, value: bytes, *, key: bytes, headers: list[tuple[str, bytes]]
+    ) -> object: ...
 
 
 class Producer(MessageSender, Protocol):
@@ -39,12 +41,16 @@ async def publish_next(database: Database, sender: MessageSender, timeout: float
             )
             if message is None:
                 return False
+            headers = [("fallback_allowed", b"true" if message.fallback_allowed else b"false")]
+            if message.duration_ms is not None:
+                headers.append(("duration_ms", str(message.duration_ms).encode("ascii")))
             await sender.send_and_wait(
                 message.topic,
                 value=json.dumps(
                     message.payload, ensure_ascii=False, separators=(",", ":")
                 ).encode(),
                 key=message.message_key.encode(),
+                headers=headers,
             )
             message.published_at = datetime.now(UTC)
             event_id = message.id

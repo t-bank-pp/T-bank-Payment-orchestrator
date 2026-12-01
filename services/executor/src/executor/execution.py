@@ -5,6 +5,7 @@ import signal
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from time import monotonic
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
@@ -74,7 +75,9 @@ async def expire_leases(database: Database) -> None:
             add_attempt_result(session, attempt)
 
 
-async def finish_claim(database: Database, claim: Claim, result: ExecutionResult) -> bool:
+async def finish_claim(
+    database: Database, claim: Claim, result: ExecutionResult, duration_ms: int | None = None
+) -> bool:
     async with database.sessions() as session, session.begin():
         saved = await session.scalar(
             update(ExecutorAttempt)
@@ -97,7 +100,9 @@ async def finish_claim(database: Database, claim: Claim, result: ExecutionResult
             .returning(ExecutorAttempt)
         )
         if saved is not None:
-            add_attempt_result(session, saved)
+            add_attempt_result(
+                session, saved, fallback_allowed=result.fallback_allowed, duration_ms=duration_ms
+            )
     return saved is not None
 
 
@@ -109,6 +114,7 @@ async def execute_next(
         claim = await claim_next(database, settings.execution_lease_seconds)
     if claim is None:
         return False
+    started = monotonic()
     try:
         command = decode_execute_attempt(json.dumps(claim.payload).encode())
         selected = select_channel(channel, command.data.channel_id)
@@ -122,8 +128,9 @@ async def execute_next(
     except Exception as exc:
         logger.warning("Channel operation uncertain: %s", type(exc).__name__)
         result = ExecutionResult("unknown", "EXECUTION_ERROR")
+    duration_ms = int((monotonic() - started) * 1000)
     async with asyncio.timeout(settings.execution_database_timeout):
-        saved = await finish_claim(database, claim, result)
+        saved = await finish_claim(database, claim, result, duration_ms)
         if not saved:
             await expire_leases(database)
     logger.info("Execution result recorded=%s: attempt_id=%s", saved, claim.attempt_id)
