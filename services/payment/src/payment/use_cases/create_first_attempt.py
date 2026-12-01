@@ -1,5 +1,5 @@
-from typing import Final, Literal
-from uuid import uuid4
+from typing import Any, Final, Literal
+from uuid import UUID, uuid4
 
 from contracts import ExecuteAttempt, ExecuteAttemptData
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,16 +15,34 @@ FIRST_ATTEMPT_NUMBER: Final = 1
 async def create_first_attempt(
     session: AsyncSession, payment: Payment, *, channel_id: Literal["A", "B", "C"] = "A"
 ) -> PaymentAttempt:
+    return await create_attempt(
+        session,
+        payment,
+        channel_id=channel_id,
+        number=FIRST_ATTEMPT_NUMBER,
+        decision={"strategy": "fixed", "selected_channel": channel_id},
+    )
+
+
+async def create_attempt(
+    session: AsyncSession,
+    payment: Payment,
+    *,
+    channel_id: Literal["A", "B", "C"],
+    number: int,
+    decision: dict[str, Any],
+    attempt_id: UUID | None = None,
+) -> PaymentAttempt:
     if payment.id is None:
         await session.flush()
 
     attempt = await add_attempt(
         session,
         payment_id=payment.id,
-        number=FIRST_ATTEMPT_NUMBER,
+        number=number,
         channel_id=channel_id,
-        decision={"strategy": "fixed", "selected_channel": channel_id},
-        attempt_id=uuid4(),
+        decision=decision,
+        attempt_id=attempt_id or uuid4(),
     )
     command = ExecuteAttempt.new(
         payment_id=payment.id,

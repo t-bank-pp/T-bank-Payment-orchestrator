@@ -37,7 +37,7 @@ async def assert_created(client, database, key, body):
     assert a["payment_id"] == payment_id
     assert (a["number"], a["channel_id"], a["outcome"]) == (1, "A", None)
     assert a["reason_code"] is None and a["finished_at"] is None
-    assert a["decision"]["strategy"] == "fixed"
+    assert a["decision"]["strategy"] == "cheapest"
     assert a["decision"]["selected_channel"] == "A"
     assert o["topic"] == "attempt.commands"
     assert o["message_key"] == str(payment_id)
@@ -55,8 +55,19 @@ async def assert_created(client, database, key, body):
         "payment_id": str(payment_id),
         **expected,
         "status": "in_progress",
+        "routing_decision": p["routing_decision"],
         "attempts": [
-            {"attempt_id": str(a["attempt_id"]), "number": 1, "channel_id": "A", "outcome": None}
+            {
+                "attempt_id": str(a["attempt_id"]),
+                "number": 1,
+                "channel_id": "A",
+                "outcome": None,
+                "reason_code": None,
+                "decision": a["decision"],
+                "duration_ms": None,
+                "fallback_allowed": False,
+                "recovery_count": 0,
+            }
         ],
     }
     assert await snapshot(database) == before

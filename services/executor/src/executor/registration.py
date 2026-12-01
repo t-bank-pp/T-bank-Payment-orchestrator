@@ -5,10 +5,11 @@ import json
 from typing import Any
 
 from contracts import ExecuteAttempt
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from executor.db.models import ExecutorAttempt, InboxEvent
+from executor.db.models import ExecutorAttempt, InboxEvent, OutboxMessage
 
 
 class CommandConflict(Exception):
@@ -64,4 +65,16 @@ async def register_attempt(session: AsyncSession, command: ExecuteAttempt) -> bo
         or event.payload_hash != payload_hash
     ):
         raise CommandConflict("Event ID reused with a different envelope")
+    if created is None:
+        # A replay requests the latest saved outcome, never another channel call.
+        # Reuse the complete envelope (event_id/version and delivery metadata).
+        result = await session.scalar(
+            select(OutboxMessage)
+            .where(OutboxMessage.attempt_id == command.attempt_id)
+            .order_by(OutboxMessage.state_version.desc())
+            .limit(1)
+            .with_for_update()
+        )
+        if result is not None:
+            result.published_at = None
     return created is not None

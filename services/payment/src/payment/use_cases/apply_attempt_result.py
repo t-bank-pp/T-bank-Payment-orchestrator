@@ -2,25 +2,37 @@
 
 import hashlib
 import json
+from datetime import UTC, datetime
 
 from contracts import ATTEMPT_COMMANDS, AttemptResultEvent, AttemptResultUpdate
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from payment.config import Settings
 from payment.db.models import InboxEvent, OutboxMessage, Payment, PaymentAttempt
+from payment.result_metadata import ResultMetadata, confirmed_technical_failure
+from payment.use_cases.route_payment import route_payment, update_health
 
 
 class ResultConflict(Exception):
     """A valid envelope cannot be applied to the stored payment/attempt."""
 
 
-async def apply_attempt_result(session: AsyncSession, result: AttemptResultEvent) -> bool:
+async def apply_attempt_result(
+    session: AsyncSession,
+    result: AttemptResultEvent,
+    *,
+    metadata: ResultMetadata = ResultMetadata(),
+    settings: Settings | None = None,
+    now: datetime | None = None,
+) -> bool:
     """Return True when applied, False for an identical event; roll back on errors.
 
     Lock payment before attempt so concurrent results cannot overwrite each other.
     Inbox insertion and state changes must commit before acknowledging Kafka.
     """
+    now = now or datetime.now(UTC)
     payment = await session.scalar(
         select(Payment).where(Payment.id == result.payment_id).with_for_update()
     )
@@ -65,17 +77,24 @@ async def apply_attempt_result(session: AsyncSession, result: AttemptResultEvent
             state_version=version,
             payload=payload,
             payload_hash=payload_hash,
+            delivery_metadata=metadata.as_dict(),
         )
         .on_conflict_do_nothing()
         .returning(InboxEvent.event_id)
     )
     if inserted is None:
         previous = await session.get(InboxEvent, result.event_id)
-        if previous is not None and previous.payload_hash == payload_hash:
+        if (
+            previous is not None
+            and previous.payload_hash == payload_hash
+            and previous.delivery_metadata == metadata.as_dict()
+        ):
             return False
         raise ResultConflict("RESULT_CONFLICT")
 
     if version < attempt.result_version:
+        if attempt.duration_ms is None and metadata.duration_ms is not None:
+            attempt.duration_ms = metadata.duration_ms
         return False
     if version == attempt.result_version:
         if (
@@ -92,7 +111,10 @@ async def apply_attempt_result(session: AsyncSession, result: AttemptResultEvent
             PaymentAttempt.payment_id == result.payment_id
         )
     )
-    initial = attempt.outcome is None and payment.status in {"in_progress", "pending"}
+    initial = attempt.outcome is None and (
+        payment.status in {"in_progress", "pending"}
+        or (payment.status == "needs_review" and attempt.recovery_count >= 3)
+    )
     refinement = attempt.outcome == "unknown" and payment.status == "needs_review"
     if attempt.number != latest_number or not (initial or refinement):
         raise ResultConflict("STATE_CONFLICT")
@@ -104,8 +126,27 @@ async def apply_attempt_result(session: AsyncSession, result: AttemptResultEvent
     attempt.result_version = version
     attempt.provider_operation_id = result.data.provider_operation_id
     attempt.finished_at = result.occurred_at
+    attempt.fallback_allowed = confirmed_technical_failure(
+        result.data.outcome, result.data.reason_code, metadata
+    )
+    attempt.technical_failure = attempt.fallback_allowed
+    attempt.stats_at = attempt.stats_at or now
+    if metadata.duration_ms is not None and attempt.duration_ms is None:
+        attempt.duration_ms = metadata.duration_ms
+    attempt.next_recovery_at = None
     payment.status = "needs_review" if result.data.outcome == "unknown" else result.data.outcome
     payment.version += 1
-    # provider_operation_id and the full envelope remain available in the inbox.
+    await session.flush()
+    await update_health(session, attempt, now)
+    if attempt.fallback_allowed:
+        await route_payment(
+            session,
+            payment,
+            channels=settings.channels if settings else None,
+            strategy=settings.routing_strategy if settings else "cheapest",
+            recovery_interval=settings.recovery_interval if settings else 30,
+            transition_reason="confirmed_technical_failure",
+            now=now,
+        )
     await session.flush()
     return True

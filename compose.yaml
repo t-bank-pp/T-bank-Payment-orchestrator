@@ -264,7 +264,9 @@ services:
       dockerfile: services/payment/Dockerfile
     environment:
       PAYMENT_DATABASE_URL: postgresql+asyncpg://payment:payment@postgres:5432/payment_db
-      PAYMENT_FIXED_CHANNEL_ID: ${PAYMENT_FIXED_CHANNEL_ID:-A}
+      PAYMENT_FIXED_CHANNEL_ID: ${PAYMENT_FIXED_CHANNEL_ID:-}
+      PAYMENT_ROUTING_STRATEGY: ${PAYMENT_ROUTING_STRATEGY:-cheapest}
+      PAYMENT_CHANNELS: ${PAYMENT_CHANNELS:-null}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -287,6 +289,9 @@ services:
     command: ["python", "-m", "payment.worker"]
     environment:
       PAYMENT_DATABASE_URL: postgresql+asyncpg://payment:payment@postgres:5432/payment_db
+      PAYMENT_FIXED_CHANNEL_ID: ${PAYMENT_FIXED_CHANNEL_ID:-}
+      PAYMENT_ROUTING_STRATEGY: ${PAYMENT_ROUTING_STRATEGY:-cheapest}
+      PAYMENT_CHANNELS: ${PAYMENT_CHANNELS:-null}
       PAYMENT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       postgres:
@@ -304,6 +309,9 @@ services:
     command: ["python", "-m", "payment.consumer"]
     environment:
       PAYMENT_DATABASE_URL: postgresql+asyncpg://payment:payment@postgres:5432/payment_db
+      PAYMENT_FIXED_CHANNEL_ID: ${PAYMENT_FIXED_CHANNEL_ID:-}
+      PAYMENT_ROUTING_STRATEGY: ${PAYMENT_ROUTING_STRATEGY:-cheapest}
+      PAYMENT_CHANNELS: ${PAYMENT_CHANNELS:-null}
       PAYMENT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       PAYMENT_CONSUMER_GROUP: payment-results-v1
     depends_on:

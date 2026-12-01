@@ -62,7 +62,8 @@ async def test_post_commits_payment_attempt_and_full_command_before_reply(
     assert attempt["number"] == 1 and attempt["channel_id"] == "A"
     assert attempt["outcome"] is None and attempt["finished_at"] is None
     assert attempt["reason_code"] is None
-    assert attempt["decision"] == {"strategy": "fixed", "selected_channel": "A"}
+    assert attempt["decision"]["strategy"] == "cheapest"
+    assert attempt["decision"]["selected_channel"] == "A"
     assert outbox["topic"] == "attempt.commands"
     assert outbox["message_key"] == str(payment_id) and outbox["published_at"] is None
     command = decode_execute_attempt(json.dumps(outbox["payload"]).encode())
@@ -73,7 +74,17 @@ async def test_post_commits_payment_attempt_and_full_command_before_reply(
     read = await client.get(f"/payments/{payment_id}")
     assert read.status_code == 200
     assert read.json()["attempts"] == [
-        {"attempt_id": str(attempt["attempt_id"]), "number": 1, "channel_id": "A", "outcome": None}
+        {
+            "attempt_id": str(attempt["attempt_id"]),
+            "number": 1,
+            "channel_id": "A",
+            "outcome": None,
+            "reason_code": None,
+            "decision": attempt["decision"],
+            "duration_ms": None,
+            "fallback_allowed": False,
+            "recovery_count": 0,
+        }
     ]
 
 

@@ -1,10 +1,12 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
+
+from payment.routing import ChannelId, ChannelPolicy, Strategy, default_channels
 
 
 class Settings(BaseSettings):
@@ -12,7 +14,11 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     app_name: str = "Payment service"
-    fixed_channel_id: Literal["A", "B", "C"] = "A"
+    fixed_channel_id: Literal["A", "B", "C"] | None = None
+    routing_strategy: Strategy = "cheapest"
+    channels: dict[ChannelId, ChannelPolicy] = Field(default_factory=default_channels)
+    recovery_interval: float = Field(default=30, gt=0, le=3600)
+    recovery_poll_interval: float = Field(default=1, gt=0, le=60)
     database_connect_timeout: float = Field(default=3, gt=0, le=30)
     kafka_bootstrap_servers: str = Field(default="127.0.0.1:19092", min_length=1)
     publisher_send_timeout: float = Field(default=5, gt=0, le=60)
@@ -25,6 +31,25 @@ class Settings(BaseSettings):
     consumer_poll_interval: float = Field(default=1, gt=0, le=5)
     consumer_retry_interval: float = Field(default=1, gt=0, le=60)
     consumer_shutdown_timeout: float = Field(default=5, gt=0, le=60)
+
+    @field_validator("fixed_channel_id", mode="before")
+    @classmethod
+    def optional_fixed_channel(cls, value: Any) -> Any:
+        return None if value == "" else value
+
+    @field_validator("channels", mode="before")
+    @classmethod
+    def default_channel_policies(cls, value: Any) -> Any:
+        return default_channels() if value is None else value
+
+    @field_validator("channels")
+    @classmethod
+    def complete_channels(
+        cls, value: dict[ChannelId, ChannelPolicy]
+    ) -> dict[ChannelId, ChannelPolicy]:
+        if set(value) != {"A", "B", "C"}:
+            raise ValueError("Configure exactly channels A, B and C")
+        return value
 
     @field_validator("database_url")
     @classmethod
