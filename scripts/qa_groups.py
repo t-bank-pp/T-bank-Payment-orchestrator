@@ -39,4 +39,5 @@ def inventory() -> dict[str, list[str]]:
     for root in ["libs/contracts/tests", "services/payment/tests", "services/executor/tests"]:
         for path in sorted(Path(root).rglob("test_*.py")):
             groups[classify(path)].append(str(path))
+    groups["channels"].extend(["checks/test_routing_kafka.py", "checks/test_stage3_stand.py"])
     return groups
