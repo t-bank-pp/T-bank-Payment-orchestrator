@@ -1,0 +1,37 @@
+name: Payment 50 RPS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - services/payment/src/payment/use_cases/**
+      - services/payment/src/payment/db/**
+      - services/payment/src/payment/recovery.py
+      - services/payment/migrations/**
+      - qa/stage4/**
+      - .github/workflows/payment-load.yml
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned QA load generator
+        run: python -m pip install locust==2.32.10
+      - name: Run 15000 payments at 50 arrivals per second and audit all ledgers
+        run: python qa/stage4/stand.py
+      - name: Upload timings, HTTP errors, service logs and ledger audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-load-${{ github.sha }}-${{ github.run_attempt }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30

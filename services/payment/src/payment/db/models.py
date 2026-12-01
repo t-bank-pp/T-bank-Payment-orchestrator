@@ -26,6 +26,12 @@ from payment.db.base import Base
 class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
+        Index(
+            "ix_payments_recovery_candidates",
+            "updated_at",
+            "id",
+            postgresql_where=text("status IN ('routing', 'in_progress', 'pending')"),
+        ),
         CheckConstraint("amount_minor > 0", name="positive_amount"),
         CheckConstraint("version >= 0", name="nonnegative_version"),
         CheckConstraint(
@@ -105,7 +111,7 @@ class OutboxMessage(Base):
         primary_key=True, default=uuid4, server_default=text("gen_random_uuid()")
     )
     topic: Mapped[str] = mapped_column(String(255))
-    message_key: Mapped[str] = mapped_column(Text)
+    message_key: Mapped[str] = mapped_column(Text, index=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

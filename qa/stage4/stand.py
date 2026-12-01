@@ -66,6 +66,8 @@ def sql(query, executor=False):
 
 
 try:
+    # Rebuild on every run: cached project images must not hide changed code.
+    dc("build")
     dc("up", "-d", "--wait", "postgres", "executor-postgres", "kafka")
     dc("run", "--rm", "payment", "alembic", "upgrade", "head")
     dc("run", "--rm", "executor", "alembic", "-c", "executor-alembic.ini", "upgrade", "head")
@@ -192,4 +194,7 @@ try:
     if not complete or stats["p95_ms"] >= 200 or stats["arrival_rps"] < 49.99:
         raise SystemExit("TBPO-47: see load.json, invariants.json and drain.json for unmet targets")
 finally:
-    dc("down", "-v")
+    try:
+        (out / "services.log").write_text(dc("logs", "--no-color"))
+    finally:
+        dc("down", "-v")

@@ -22,13 +22,9 @@ from payment.routing import (
 from payment.use_cases.create_first_attempt import create_attempt
 
 
-async def lock_health(session: AsyncSession) -> dict[str, ChannelHealth]:
-    # A stable lock order across all workers prevents two concurrent half-open probes.
-    rows = (
-        await session.scalars(
-            select(ChannelHealth).order_by(ChannelHealth.channel_id).with_for_update()
-        )
-    ).all()
+async def read_health(session: AsyncSession) -> dict[str, ChannelHealth]:
+    # Healthy traffic only reads committed availability; reserve a row only for a probe.
+    rows = (await session.scalars(select(ChannelHealth).order_by(ChannelHealth.channel_id))).all()
     if len(rows) < 3:
         await session.execute(
             insert(ChannelHealth)
@@ -36,21 +32,26 @@ async def lock_health(session: AsyncSession) -> dict[str, ChannelHealth]:
             .on_conflict_do_nothing()
         )
         rows = (
-            await session.scalars(
-                select(ChannelHealth).order_by(ChannelHealth.channel_id).with_for_update()
-            )
+            await session.scalars(select(ChannelHealth).order_by(ChannelHealth.channel_id))
         ).all()
     return {row.channel_id: row for row in rows}
 
 
-def observation(attempt: PaymentAttempt) -> Observation:
-    return Observation(
-        attempt.outcome == "succeeded", attempt.technical_failure, attempt.duration_ms
-    )
-
-
 async def update_health(session: AsyncSession, attempt: PaymentAttempt, now: datetime) -> None:
-    health = (await lock_health(session))[attempt.channel_id]
+    health = await session.scalar(
+        select(ChannelHealth)
+        .where(ChannelHealth.channel_id == attempt.channel_id)
+        .with_for_update()
+    )
+    if health is None:
+        await read_health(session)
+        health = await session.scalar(
+            select(ChannelHealth)
+            .where(ChannelHealth.channel_id == attempt.channel_id)
+            .with_for_update()
+        )
+    if health is None:
+        raise RuntimeError("Missing channel health")
     if health.probe_attempt_id == attempt.attempt_id:
         if attempt.outcome == "unknown":
             return
@@ -60,8 +61,8 @@ async def update_health(session: AsyncSession, attempt: PaymentAttempt, now: dat
             health.reset_at = now
         return
     history = (
-        await session.scalars(
-            select(PaymentAttempt)
+        await session.execute(
+            select(PaymentAttempt.outcome, PaymentAttempt.technical_failure)
             .where(
                 PaymentAttempt.channel_id == attempt.channel_id,
                 PaymentAttempt.stats_at.is_not(None),
@@ -72,7 +73,9 @@ async def update_health(session: AsyncSession, attempt: PaymentAttempt, now: dat
         )
     ).all()
     # Keep an already-open deadline stable; new deliveries must not prolong it forever.
-    if health.opened_until is None and should_open([observation(x) for x in history]):
+    if health.opened_until is None and should_open(
+        [Observation(outcome == "succeeded", failed, None) for outcome, failed in history]
+    ):
         health.opened_until = now + timedelta(seconds=30)
 
 
@@ -90,15 +93,15 @@ async def route_payment(
     channels = channels if channels is not None else default_channels()
     attempts = list(
         (
-            await session.scalars(
-                select(PaymentAttempt)
+            await session.execute(
+                select(PaymentAttempt.number, PaymentAttempt.channel_id)
                 .where(PaymentAttempt.payment_id == payment.id)
                 .order_by(PaymentAttempt.number)
             )
         ).all()
     )
     tried = {x.channel_id for x in attempts}
-    health = await lock_health(session)
+    health = await read_health(session)
     unavailable = {}
     for name, state in health.items():
         if state.opened_until is not None and state.opened_until > now:
@@ -123,14 +126,43 @@ async def route_payment(
     summaries = {
         name: ChannelMetrics(count, successes, latency) for name, count, successes, latency in rows
     }
-    decision = choose_route(
-        payment.amount_minor,
-        channels,
-        strategy=strategy,
-        tried=tried,
-        unavailable=unavailable,
-        summaries=summaries,
-    )
+    attempt_id = uuid4()
+    while True:
+        decision = choose_route(
+            payment.amount_minor,
+            channels,
+            strategy=strategy,
+            tried=tried,
+            unavailable=unavailable,
+            summaries=summaries,
+        )
+        name = decision["selected_channel"]
+        if name is None or health[name].opened_until is None:
+            decision["probe"] = False
+            break
+        # Never wait while holding another channel's health lock during fallback.
+        # A concurrent probe/statistics writer makes this alternative temporarily busy.
+        locked_health = await session.scalar(
+            select(ChannelHealth)
+            .where(ChannelHealth.channel_id == name)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+        if locked_health is None:
+            unavailable[name] = "probe_in_flight"
+            continue
+        health[name] = locked_health
+        if locked_health.opened_until is not None and locked_health.opened_until > now:
+            unavailable[name] = "circuit_open"
+            continue
+        if locked_health.probe_until is not None and locked_health.probe_until > now:
+            unavailable[name] = "probe_in_flight"
+            continue
+        decision["probe"] = locked_health.opened_until is not None
+        if decision["probe"]:
+            locked_health.probe_attempt_id = attempt_id
+            locked_health.probe_until = now + timedelta(seconds=120)
+        break
     decision["decided_at"] = now.isoformat()
     decision["transition_reason"] = transition_reason
     decision["health"] = {
@@ -152,14 +184,6 @@ async def route_payment(
         payment.next_route_at = now + timedelta(seconds=10) if payment.status == "routing" else None
         await session.flush()
         return None
-    state = health[name]
-    attempt_id = uuid4()
-    if state.opened_until is not None:
-        state.probe_attempt_id = attempt_id
-        state.probe_until = now + timedelta(seconds=120)
-        decision["probe"] = True
-    else:
-        decision["probe"] = False
     number = attempts[-1].number + 1 if attempts else 1
     attempt = await create_attempt(
         session,

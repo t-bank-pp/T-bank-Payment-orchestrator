@@ -35,6 +35,7 @@ async def recover_next(
         )
         payment = await session.scalar(
             select(Payment)
+            .where(Payment.status.in_(["routing", "in_progress", "pending"]))
             .where(
                 or_(
                     (Payment.status == "routing")
