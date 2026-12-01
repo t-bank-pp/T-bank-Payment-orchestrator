@@ -71,6 +71,7 @@ Worker поддерживает все три адаптера и выполня
 Используйте docker compose stop для остановки с сохранением данных.
 
 PAYMENT_FIXED_CHANNEL_ID задаёт фиксированный канал для новых платежей.
-Значение по умолчанию A. Повтор прежнего idempotency key сохраняет исходный
+Пустое значение включает динамический выбор Payment по правилам из
+[ROUTING.md](../../docs/ROUTING.md). Повтор прежнего idempotency key сохраняет исходный
 платёж и его канал. EXECUTOR_CHANNEL_A_BASE_URL, EXECUTOR_CHANNEL_B_BASE_URL,
 EXECUTOR_CHANNEL_C_BASE_URL задают отдельные адреса адаптеров.
