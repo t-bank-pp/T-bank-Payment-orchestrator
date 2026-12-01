@@ -1,0 +1,32 @@
+# Override only for the isolated, single-command demonstration.
+x-payment: &payment
+  image: tbpo-demo-payment:local
+x-executor: &executor
+  image: tbpo-demo-executor:local
+
+services:
+  payment:
+    <<: *payment
+    ports: !override ["127.0.0.1::8000"]
+  payment-worker: *payment
+  payment-consumer: *payment
+  executor:
+    <<: *executor
+    ports: !reset []
+  executor-worker: *executor
+  executor-consumer: *executor
+  executor-publisher: *executor
+  demo-channel:
+    <<: *executor
+    environment:
+      DEMO_CHANNEL_ACCEPT_NEW_OPERATIONS: ${TBPO_DEMO_ACCEPT_A:-true}
+    ports: !reset []
+  demo-channel-b:
+    <<: *executor
+    ports: !reset []
+  postgres:
+    ports: !reset []
+  executor-postgres:
+    ports: !reset []
+  kafka:
+    ports: !reset []

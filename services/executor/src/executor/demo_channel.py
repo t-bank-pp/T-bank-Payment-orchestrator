@@ -21,6 +21,7 @@ from executor.http_channel import PRE_ACCEPTANCE_HEADER
 class DemoSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DEMO_CHANNEL_", extra="ignore")
     database: Path = Path("/tmp/tbank-channel-a.sqlite3")
+    accept_new_operations: bool = True
     delay_seconds: float = Field(default=8, ge=0, le=30)
 
 
@@ -57,7 +58,11 @@ class DemoStore:
             conn.commit()
 
     def execute(
-        self, request: LedgerRequest, *, callback_delay: float | None = None
+        self,
+        request: LedgerRequest,
+        *,
+        callback_delay: float | None = None,
+        accept_new: bool = True,
     ) -> ChannelReply:
         body = json.dumps(request.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
         body_hash = hashlib.sha256(body.encode()).hexdigest()
@@ -73,7 +78,7 @@ class DemoStore:
                         raise HTTPException(409, "Attempt ID already used with different data")
                     result = ChannelReply.model_validate_json(row[1])
                 else:
-                    if request.recipient == "demo-unavailable":
+                    if not accept_new or request.recipient == "demo-unavailable":
                         raise HTTPException(
                             503, "Operation not accepted", headers={PRE_ACCEPTANCE_HEADER: "false"}
                         )
@@ -178,7 +183,7 @@ def create_app(settings: DemoSettings | None = None) -> FastAPI:
     ) -> ChannelReply:
         if key != str(request.attempt_id):
             raise HTTPException(422, "Idempotency-Key must equal attempt_id")
-        result = store.execute(request)
+        result = store.execute(request, accept_new=settings.accept_new_operations)
         # The ledger is committed before delaying the response: simulate a lost acknowledgement.
         if request.recipient == "demo-timeout":
             time.sleep(settings.delay_seconds)

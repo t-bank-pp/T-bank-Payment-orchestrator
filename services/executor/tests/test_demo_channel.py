@@ -1,7 +1,6 @@
 import asyncio
 import sqlite3
 from contextlib import closing
-from uuid import uuid4
 
 import httpx
 import pytest
@@ -45,12 +44,21 @@ async def test_provider_deduplicates_concurrent_requests_and_survives_restart(tm
         changed = {**body(cmd), "amount_minor": cmd.data.amount_minor + 1}
         assert (await client.post("/attempts", json=changed, headers=headers)).status_code == 409
     async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=create_app(config))
+        base_url="http://demo",
+        transport=httpx.ASGITransport(
+            app=create_app(config.model_copy(update={"accept_new_operations": False}))
+        ),
     ) as client:
         replay = await client.post("/attempts", json=body(cmd), headers=headers)
         assert replay.json() == responses[0].json()
         assert (await client.get(f"/attempts/{cmd.attempt_id}")).json() == replay.json()
-        assert (await client.get(f"/attempts/{uuid4()}")).status_code == 404
+        other = command()
+        refused = await client.post(
+            "/attempts", json=body(other), headers={"Idempotency-Key": str(other.attempt_id)}
+        )
+        assert refused.status_code == 503
+        assert refused.headers["X-Operation-Accepted"] == "false"
+        assert (await client.get(f"/attempts/{other.attempt_id}")).status_code == 404
     assert ledger(config.database) == (1, cmd.data.amount_minor)
 
 
