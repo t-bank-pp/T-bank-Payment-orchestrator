@@ -39,3 +39,13 @@ if any(int(s.get("skipped", "0")) for s in suites):
 if not sum(int(s.get("tests", "0")) for s in suites):
     raise SystemExit("Acceptance requires collected tests")
 print(f"PASS: {GROUPS[args.group]} | commit {os.getenv('GITHUB_SHA', 'local')}")
+
+if args.group == "channels" and os.getenv("GITHUB_REF_NAME") == "qa/tbpo-47-load":
+    import tempfile
+    import venv
+
+    with tempfile.TemporaryDirectory() as locust_env:
+        venv.create(locust_env, with_pip=True)
+        python = str(Path(locust_env) / "bin/python")
+        subprocess.run([python, "-m", "pip", "install", "locust==2.32.10"], check=True)
+        subprocess.run([python, "qa/stage4/stand.py"], check=True)
