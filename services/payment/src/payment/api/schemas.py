@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -28,6 +28,11 @@ class AttemptResponse(BaseModel):
     attempt_id: UUID
     number: int = Field(gt=0)
     channel_id: str
+    reason_code: str | None = None
+    decision: dict[str, Any] | None = None
+    duration_ms: int | None = None
+    fallback_allowed: bool = False
+    recovery_count: int = 0
     outcome: AttemptOutcome | None = Field(
         description="Результат попытки; null, если событие с результатом ещё не получено."
     )
@@ -39,6 +44,7 @@ class PaymentResponse(BaseModel):
     currency: str
     recipient: str
     status: PaymentStatus
+    routing_decision: dict[str, Any] | None = None
     attempts: list[AttemptResponse] = Field(description="Попытки по возрастанию number.")
 
 

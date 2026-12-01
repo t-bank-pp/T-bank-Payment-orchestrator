@@ -70,6 +70,7 @@ async def post_payment(
             currency=body.currency,
             recipient=body.recipient,
             channel_id=settings.fixed_channel_id,
+            settings=settings,
         )
     except IdempotencyConflict:
         error = ErrorResponse(
@@ -106,6 +107,7 @@ async def get_payment(
             "currency": payment.currency,
             "recipient": payment.recipient,
             "status": payment.status,
+            "routing_decision": payment.routing_decision or None,
             "attempts": [
                 AttemptResponse.model_validate(
                     {
@@ -113,6 +115,13 @@ async def get_payment(
                         "number": attempt.number,
                         "channel_id": attempt.channel_id,
                         "outcome": attempt.outcome,
+                        "reason_code": attempt.reason_code,
+                        "decision": attempt.decision
+                        if "selected_channel" in attempt.decision
+                        else None,
+                        "duration_ms": attempt.duration_ms,
+                        "fallback_allowed": attempt.fallback_allowed,
+                        "recovery_count": attempt.recovery_count,
                     }
                 )
                 for attempt in attempts

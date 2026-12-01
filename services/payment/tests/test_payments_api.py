@@ -62,12 +62,18 @@ async def test_get_payment_returns_public_fields_and_sorted_attempts(client, mig
         "currency": "RUB",
         "recipient": "merchant-demo-001",
         "status": "pending",
+        "routing_decision": None,
         "attempts": [
             {
                 "attempt_id": str(attempt_ids[n]),
                 "number": n,
                 "channel_id": f"channel-{n}",
                 "outcome": outcomes[n],
+                "reason_code": "private-reason",
+                "decision": None,
+                "duration_ms": None,
+                "fallback_allowed": False,
+                "recovery_count": 0,
             }
             for n in (1, 2, 3)
         ],
@@ -101,7 +107,17 @@ async def test_unresolved_outcome_is_explicit_null_and_read_does_not_change_paym
 
     assert response.status_code == 200
     assert response.json()["attempts"] == [
-        {"attempt_id": str(attempt_id), "number": 1, "channel_id": "A", "outcome": None}
+        {
+            "attempt_id": str(attempt_id),
+            "number": 1,
+            "channel_id": "A",
+            "outcome": None,
+            "reason_code": None,
+            "decision": None,
+            "duration_ms": None,
+            "fallback_allowed": False,
+            "recovery_count": 0,
+        }
     ]
     async with migrated_database.engine.connect() as conn:
         after = (

@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -34,6 +35,11 @@ class Payment(Base):
         ),
     )
 
+    routing_decision: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb")
+    )
+    next_route_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=text("gen_random_uuid()")
     )
@@ -54,12 +60,20 @@ class PaymentAttempt(Base):
     __tablename__ = "payment_attempts"
     __table_args__ = (
         UniqueConstraint("payment_id", "number"),
+        Index("ix_payment_attempts_channel_stats", "channel_id", "stats_at", "attempt_id"),
         CheckConstraint("number > 0", name="positive_number"),
         CheckConstraint("result_version >= 0", name="nonnegative_result_version"),
         CheckConstraint(
             "outcome IS NULL OR outcome IN ('succeeded', 'failed', 'unknown')", name="valid_outcome"
         ),
     )
+
+    stats_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    technical_failure: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    fallback_allowed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    duration_ms: Mapped[int | None] = mapped_column(BigInteger)
+    recovery_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    next_recovery_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     attempt_id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=text("gen_random_uuid()")
@@ -101,6 +115,9 @@ class InboxEvent(Base):
     __tablename__ = "inbox"
     __table_args__ = (UniqueConstraint("attempt_id", "state_version"),)
 
+    delivery_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb")
+    )
     event_id: Mapped[UUID] = mapped_column(primary_key=True)
     attempt_id: Mapped[UUID] = mapped_column(
         ForeignKey("payment_attempts.attempt_id", ondelete="RESTRICT")
@@ -128,3 +145,13 @@ class RejectedResult(Base):
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class ChannelHealth(Base):
+    __tablename__ = "channel_health"
+
+    channel_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opened_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    probe_attempt_id: Mapped[UUID | None] = mapped_column()
+    probe_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

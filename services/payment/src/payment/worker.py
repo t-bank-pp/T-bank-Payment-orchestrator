@@ -9,6 +9,7 @@ from aiokafka import AIOKafkaProducer
 from payment.config import Settings, get_settings
 from payment.db.session import Database
 from payment.publisher import MessageSender, publish_next
+from payment.recovery import run_recovery
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,9 @@ async def main() -> None:
         loop.add_signal_handler(sig, stop.set)
     database = Database(settings)
     try:
-        await run_publisher(database, settings, stop)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(run_publisher(database, settings, stop))
+            tasks.create_task(run_recovery(database, settings, stop))
     finally:
         await database.close()
         for sig in (signal.SIGINT, signal.SIGTERM):

@@ -14,6 +14,7 @@ from sqlalchemy.exc import DBAPIError
 from payment.config import Settings, get_settings
 from payment.db.models import RejectedResult
 from payment.db.session import Database
+from payment.result_metadata import parse_metadata
 from payment.use_cases.apply_attempt_result import ResultConflict, apply_attempt_result
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ class Record:
     offset: int
     key: bytes | None
     value: bytes | None
+    headers: tuple[tuple[str, bytes | None], ...] = ()
 
 
 class Consumer(Protocol):
@@ -58,7 +60,7 @@ async def reject(database: Database, record: Record, reason: str) -> None:
             raise SourceRecordConflict("Kafka position reused with different bytes")
 
 
-async def store_record(database: Database, record: Record) -> str:
+async def store_record(database: Database, record: Record, settings: Settings | None = None) -> str:
     if record.value is None:
         await reject(database, record, "INVALID_RESULT")
         return "rejected"
@@ -72,7 +74,9 @@ async def store_record(database: Database, record: Record) -> str:
         return "rejected"
     try:
         async with database.sessions() as session, session.begin():
-            created = await apply_attempt_result(session, result)
+            created = await apply_attempt_result(
+                session, result, metadata=parse_metadata(record.headers), settings=settings
+            )
     except ResultConflict as exc:
         # The attempted application has been fully rolled back before saving rejection.
         await reject(database, record, str(exc))
@@ -91,7 +95,7 @@ async def process_record(
     database: Database, consumer: Consumer, record: Record, settings: Settings
 ) -> None:
     async with asyncio.timeout(settings.consumer_processing_timeout):
-        result = await store_record(database, record)
+        result = await store_record(database, record, settings)
     # Commit exactly this record's next offset, never positions of other fetched records.
     async with asyncio.timeout(settings.consumer_request_timeout):
         await consumer.commit({TopicPartition(record.topic, record.partition): record.offset + 1})
