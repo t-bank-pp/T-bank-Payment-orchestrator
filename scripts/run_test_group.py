@@ -39,3 +39,25 @@ if any(int(s.get("skipped", "0")) for s in suites):
 if not sum(int(s.get("tests", "0")) for s in suites):
     raise SystemExit("Acceptance requires collected tests")
 print(f"PASS: {GROUPS[args.group]} | commit {os.getenv('GITHUB_SHA', 'local')}")
+
+if args.group == "channels" and os.getenv("GITHUB_REF_NAME") == "qa/tbpo-43-stage4-acceptance":
+    import json
+
+    comparison = Path("reports/routing-comparison.json")
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "payment.compare_routes",
+            "--seed",
+            "20261201",
+            "--payments",
+            "500",
+            "--output",
+            str(comparison),
+        ],
+        check=True,
+    )
+    assert json.loads(comparison.read_text()) == json.loads(
+        Path("docs/routing-comparison.json").read_text()
+    )

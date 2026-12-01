@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -21,9 +22,13 @@ async def test_panel_shows_recorded_fallback_and_filters_payments(migrated_datab
         listing = await client.get("/panel/payments?status=succeeded")
         assert listing.status_code == 200
         detail_url = f"/panel/payments/{payment_id}"
+        Path("reports").mkdir(exist_ok=True)
+        Path("reports/panel-list.html").write_text(listing.text)
         assert detail_url in listing.text
         detail = await client.get(detail_url)
         assert detail.status_code == 200
+        Path("reports").mkdir(exist_ok=True)
+        Path("reports/panel-fallback.html").write_text(detail.text)
         assert detail.text.index("Попытка 1 · Канал A") < detail.text.index("Попытка 2 · Канал B")
         for label in (
             "1 250,00 RUB",
@@ -48,6 +53,8 @@ async def test_panel_handles_legacy_payment_and_missing_id(migrated_database):
     async with api_client(config(db)) as client:
         detail = await client.get(f"/panel/payments/{payment.id}")
         assert detail.status_code == 200
+        Path("reports").mkdir(exist_ok=True)
+        Path("reports/panel-legacy.html").write_text(detail.text)
         assert "Снимок решения не сохранён" in detail.text
         assert "&lt;b&gt;Получатель&lt;/b&gt;" in detail.text
         assert "Ожидается ответ" in detail.text
