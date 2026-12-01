@@ -77,7 +77,6 @@ def choose_route(
     eligible: list[str] = []
     for channel_id, policy in sorted(channels.items()):
         name: str = channel_id
-        history = (metrics or {}).get(name, [])
         reasons = []
         if name in (tried or set()):
             reasons.append("already_tried")
@@ -87,44 +86,53 @@ def choose_route(
             reasons.append("amount_out_of_range")
         if name in (unavailable or {}):
             reasons.append((unavailable or {})[name])
-        summary = (summaries or {}).get(
-            name,
-            ChannelMetrics(
-                len(history),
-                sum(x.succeeded for x in history),
-                p95(
-                    [x.duration_ms for x in history if x.duration_ms is not None],
-                    policy.default_latency_ms,
-                ),
-            ),
-        )
-        count, successes = summary.count, summary.successes
         candidates[name] = {
             "excluded": reasons,
             "cost_minor": policy.cost(amount_minor),
             "policy": policy.model_dump(),
-            "sample_size": count,
-            "success_rate": successes / count if count else None,
-            "scoring_success_rate": successes / count if count >= 20 else 0.9,
-            "p95_ms": summary.p95_ms if summary.p95_ms is not None else policy.default_latency_ms,
         }
+        if strategy == "weighted":
+            history = (metrics or {}).get(name, [])
+            summary = (summaries or {}).get(
+                name,
+                ChannelMetrics(
+                    len(history),
+                    sum(x.succeeded for x in history),
+                    p95(
+                        [x.duration_ms for x in history if x.duration_ms is not None],
+                        policy.default_latency_ms,
+                    ),
+                ),
+            )
+            count, successes = summary.count, summary.successes
+            candidates[name].update(
+                {
+                    "sample_size": count,
+                    "success_rate": successes / count if count else None,
+                    "scoring_success_rate": successes / count if count >= 20 else 0.9,
+                    "p95_ms": summary.p95_ms
+                    if summary.p95_ms is not None
+                    else policy.default_latency_ms,
+                }
+            )
         if not reasons:
             eligible.append(name)
-    # Normalize over eligible alternatives only. Equal values carry no preference.
-    for field in ("cost_minor", "p95_ms"):
-        low = min((candidates[x][field] for x in eligible), default=0)
-        high = max((candidates[x][field] for x in eligible), default=0)
+    if strategy == "weighted":
+        # Normalize over eligible alternatives only. Equal values carry no preference.
+        for field in ("cost_minor", "p95_ms"):
+            low = min((candidates[x][field] for x in eligible), default=0)
+            high = max((candidates[x][field] for x in eligible), default=0)
+            for name in eligible:
+                candidates[name]["normalized_" + field] = (
+                    (candidates[name][field] - low) / (high - low) if high > low else 0.0
+                )
         for name in eligible:
-            candidates[name]["normalized_" + field] = (
-                (candidates[name][field] - low) / (high - low) if high > low else 0.0
+            item = candidates[name]
+            item["score"] = (
+                WEIGHTS["cost"] * item["normalized_cost_minor"]
+                + WEIGHTS["latency"] * item["normalized_p95_ms"]
+                + WEIGHTS["failure"] * (1 - item["scoring_success_rate"])
             )
-    for name in eligible:
-        item = candidates[name]
-        item["score"] = (
-            WEIGHTS["cost"] * item["normalized_cost_minor"]
-            + WEIGHTS["latency"] * item["normalized_p95_ms"]
-            + WEIGHTS["failure"] * (1 - item["scoring_success_rate"])
-        )
     selected = min(
         eligible,
         key=lambda name: (
@@ -138,6 +146,6 @@ def choose_route(
         "strategy": strategy,
         "selected_channel": selected,
         "weights": WEIGHTS if strategy == "weighted" else None,
-        "metrics_window_seconds": 300,
+        "metrics_window_seconds": 300 if strategy == "weighted" else None,
         "candidates": candidates,
     }

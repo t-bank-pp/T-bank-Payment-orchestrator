@@ -310,6 +310,11 @@ def markdown(report: dict[str, Any]) -> str:
             )
             for name, data in first["decision"]["candidates"].items():
                 if not data["excluded"]:
+                    if strategy == "cheapest":
+                        lines.append(
+                            f"- {name}: комиссия {data['cost_minor']} коп.; выбор по цене."
+                        )
+                        continue
                     lines.append(
                         f"- {name}: комиссия {data['cost_minor']} коп., p95 {data['p95_ms']} мс, "
                         f"выборка {data['sample_size']}, доля успехов для оценки "
