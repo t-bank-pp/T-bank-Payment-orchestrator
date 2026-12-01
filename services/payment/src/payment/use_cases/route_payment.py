@@ -109,23 +109,25 @@ async def route_payment(
         elif state.probe_until is not None and state.probe_until > now:
             unavailable[name] = "probe_in_flight"
     summaries: dict[str, ChannelMetrics] = {}
-    rows = (
-        await session.execute(
-            select(
-                PaymentAttempt.channel_id,
-                func.count(),
-                func.sum(case((PaymentAttempt.outcome == "succeeded", 1), else_=0)),
-                func.percentile_disc(0.95)
-                .within_group(PaymentAttempt.duration_ms)
-                .filter(PaymentAttempt.duration_ms.is_not(None)),
+    if strategy == "weighted":
+        rows = (
+            await session.execute(
+                select(
+                    PaymentAttempt.channel_id,
+                    func.count(),
+                    func.sum(case((PaymentAttempt.outcome == "succeeded", 1), else_=0)),
+                    func.percentile_disc(0.95)
+                    .within_group(PaymentAttempt.duration_ms)
+                    .filter(PaymentAttempt.duration_ms.is_not(None)),
+                )
+                .where(PaymentAttempt.stats_at >= now - timedelta(minutes=5))
+                .group_by(PaymentAttempt.channel_id)
             )
-            .where(PaymentAttempt.stats_at >= now - timedelta(minutes=5))
-            .group_by(PaymentAttempt.channel_id)
-        )
-    ).all()
-    summaries = {
-        name: ChannelMetrics(count, successes, latency) for name, count, successes, latency in rows
-    }
+        ).all()
+        summaries = {
+            name: ChannelMetrics(count, successes, latency)
+            for name, count, successes, latency in rows
+        }
     attempt_id = uuid4()
     while True:
         decision = choose_route(
