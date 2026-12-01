@@ -1,3 +1,7 @@
 services:
   kafka:
     ports: !reset []
+  executor-worker:
+    environment:
+      EXECUTOR_CHANNEL_A_BASE_URL: ${STAGE3_CHANNEL_A:-http://demo-channel:18080}
+      EXECUTOR_EXECUTION_LEASE_SECONDS: 20

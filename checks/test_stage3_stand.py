@@ -1,6 +1,7 @@
 """TBPO-42. Run explicitly on a disposable Linux Docker host with idle demo ports."""
 
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -94,13 +95,14 @@ def test_stage3_stand():
     def save():
         REPORT.write_text(json.dumps(evidence, indent=2, ensure_ascii=False))
 
-    def finish(pid, status, charges):
+    def finish(pid, status, charges, route=("A",)):
         state = observe(pid, lambda p: p["status"] == status)
         ledgers = {s: ledger(s, pid) for s in ["demo-channel", "demo-channel-b", "demo-channel-c"]}
         evidence["payments"][pid] = {"get": state, "ledgers": ledgers}
         save()
         values = [v for rows in ledgers.values() for _, v in rows if v]
-        assert values == charges and len(state["attempts"]) == 1
+        assert values == charges
+        assert [attempt["channel_id"] for attempt in state["attempts"]] == list(route)
 
     try:
         dc("up", "-d", "--wait", "postgres", "executor-postgres", "kafka")
@@ -128,7 +130,7 @@ def test_stage3_stand():
         assert evidence["crash_before"]["attempts"][0]["outcome"] is None
         cmd("docker", "update", "--restart=no", worker, consumer)
         cmd("docker", "kill", consumer)
-        dc("up", "-d", "--no-deps", "--scale", "executor-worker=2", "executor-worker")
+        dc("run", "-d", "--no-deps", "executor-worker")
         cmd("docker", "unpause", worker)
         cmd("docker", "kill", worker)
         finish(pid, "succeeded", [125000])
@@ -164,6 +166,27 @@ def test_stage3_stand():
         dc("start", "kafka")
         finish(pid, "succeeded", [125000])
         assert outbox(pid) == "0"
+
+        # Inject a real connection refusal only on A. B and C keep their normal endpoints.
+        for replica in cmd(
+            "docker",
+            "ps",
+            "-q",
+            "--filter",
+            "label=com.docker.compose.project=tbpo42",
+            "--filter",
+            "label=com.docker.compose.service=executor-worker",
+        ).splitlines():
+            cmd("docker", "stop", replica)
+        os.environ["STAGE3_CHANNEL_A"] = "http://demo-channel:18089"
+        dc("up", "-d", "--no-deps", "executor-worker")
+        series = []
+        for number in range(6):
+            pid = create("demo-success")
+            finish(pid, "succeeded", [125000], ("A", "B") if number < 5 else ("B",))
+            series.append(pid)
+        evidence["five_declines_and_next_payment"] = series
+        save()
     finally:
         save()
         subprocess.run(
