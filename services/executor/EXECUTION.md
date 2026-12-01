@@ -137,3 +137,32 @@ Lease должен превышать request timeout + два DB timeout; на�
 при старте. При увеличении таймаутов увеличьте stop_grace_period. HTTP redirects
 и неявные прокси окружения отключены у CLI worker. Другому провайдеру нужен
 адаптер к его согласованному контракту, одной замены URL недостаточно.
+
+## Восстановление после остановки процесса (TBPO-40)
+
+После запуска полного демо из раздела выше поднимите два исполнителя с общей
+БД Executor и отдельный процесс сверки. Команда `ps` покажет обе реплики.
+
+```sh
+docker compose --profile demo --profile reconciliation up -d --scale executor-worker=2 executor-worker executor-reconciliation
+docker compose --profile demo ps executor-worker
+```
+
+Для воспроизводимого теста достаточно PostgreSQL Executor и Kafka. Из корня
+репозитория, в окружении с установленными зависимостями проекта, выполните:
+
+```sh
+docker compose up -d --wait executor-postgres kafka
+docker compose run --rm kafka-init
+TEST_EXECUTOR_DATABASE_URL=postgresql+asyncpg://executor:executor@127.0.0.1:55433/postgres \
+TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092 \
+python -m pytest -q services/executor/tests/test_process_recovery.py
+```
+
+Тест создаёт временную БД и SQLite-журнал имитатора A. Он сам запускает два
+процесса Executor и останавливает первый после фиксации списания, пока попытка
+ещё в `in_progress`. Второй дожидается истечения десятисекундной аренды и
+сверяет статус с тем же журналом. Ожидается один POST, одно списание и два
+события для одного `attempt_id`: `unknown / EXECUTION_LEASE_EXPIRED`, затем
+`succeeded` с версией состояния 2. Тест также имитирует потерю подтверждения
+Kafka для второго события и проверяет повторную доставку с исходным `event_id`.
