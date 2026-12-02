@@ -43,6 +43,7 @@ async function controls() {
                 byId("edtitle").textContent = "Канал " + id;
                 byId("mode").value = config.behavior;
                 byId("fee").value = config.fee_minor/100;
+                byId("percent").value = config.fee_bps/100;
                 byId("settings-error").textContent = "";
                 dialog.showModal();
             };
@@ -54,7 +55,7 @@ async function controls() {
     byId("cancel").onclick = () => dialog.close();
     byId("editform").onsubmit = async event => {
         event.preventDefault();
-        const next = {...settings,[editing]:{behavior:byId("mode").value, fee_minor:Math.round(byId("fee").valueAsNumber*100),fee_bps:0}};
+        const next = {...settings,[editing]:{behavior:byId("mode").value, fee_minor:Math.round(byId("fee").valueAsNumber*100),fee_bps:Math.round(byId("percent").valueAsNumber*100)}};
         const button = event.submitter;
         button.disabled = true;
         try {

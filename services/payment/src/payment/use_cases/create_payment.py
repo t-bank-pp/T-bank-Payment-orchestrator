@@ -58,7 +58,7 @@ async def create_payment(
         saved_settings = await session.get(PanelSettingsRow, 1)
         if saved_settings is not None:
             payment.panel_settings = saved_settings.channels
-        if channel_id is not None and saved_settings is None:
+        if channel_id is not None:
             await create_first_attempt(session, payment, channel_id=channel_id)
         else:
             await route_payment(
