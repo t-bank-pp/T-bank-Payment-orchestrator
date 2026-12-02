@@ -136,6 +136,9 @@ async function dashboard() {
     }
 }
 if (byId("dashboard")) {
+    byId("history-status").addEventListener("change", event => {
+        location.assign(event.currentTarget.value);
+    });
     byId("pay").onsubmit = async event => {
         event.preventDefault();
         const button = event.submitter;
