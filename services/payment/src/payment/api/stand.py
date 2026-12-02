@@ -4,7 +4,7 @@ import asyncio
 from typing import Annotated
 from uuid import UUID
 
-import httpx
+import httpx2
 from contracts.commands import DemoBehavior
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -96,7 +96,7 @@ async def payment_ledger(payment_id: UUID, request: Request, session: Session) -
     if result is None:
         raise HTTPException(404, "Платёж не найден")
     settings: Settings = request.app.state.settings
-    async with httpx.AsyncClient(timeout=2, trust_env=False) as client:
+    async with httpx2.AsyncClient(timeout=2, trust_env=False) as client:
 
         async def entry(channel: str, attempt_id: UUID) -> LedgerEntry:
             amount = None
@@ -106,7 +106,7 @@ async def payment_ledger(payment_id: UUID, request: Request, session: Session) -
                     resp = await client.get(f"{base.rstrip('/')}/ledger/{attempt_id}")
                     resp.raise_for_status()
                     amount = LedgerReply.model_validate_json(resp.content).charged_amount_minor
-                except (httpx.HTTPError, ValueError):
+                except (httpx2.HTTPError, ValueError):
                     pass
             return LedgerEntry(
                 attempt_id=attempt_id, channel_id=channel, charged_amount_minor=amount

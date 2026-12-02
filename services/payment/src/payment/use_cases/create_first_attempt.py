@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID, uuid4
 
@@ -32,6 +33,7 @@ async def create_attempt(
     number: int,
     decision: dict[str, Any],
     attempt_id: UUID | None = None,
+    next_recovery_at: datetime | None = None,
 ) -> PaymentAttempt:
     if payment.id is None:
         await session.flush()
@@ -43,6 +45,7 @@ async def create_attempt(
         channel_id=channel_id,
         decision=decision,
         attempt_id=attempt_id or uuid4(),
+        next_recovery_at=next_recovery_at,
     )
     command = ExecuteAttempt.new(
         payment_id=payment.id,

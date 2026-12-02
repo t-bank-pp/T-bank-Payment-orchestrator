@@ -1,7 +1,6 @@
 from uuid import uuid4
 
 import pytest
-from conftest import run_alembic
 from payment.config import Settings
 from payment.db.models import OutboxMessage, Payment, PaymentAttempt
 from payment.db.session import Database
@@ -9,6 +8,8 @@ from payment_test_support import api_client, payment_values
 from pydantic import SecretStr
 from sqlalchemy import BigInteger, DateTime, insert, inspect, select, text
 from sqlalchemy.exc import IntegrityError
+
+from conftest import run_alembic
 
 pytestmark = pytest.mark.integration
 

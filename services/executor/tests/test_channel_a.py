@@ -1,7 +1,7 @@
 import asyncio
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from executor.channel_a import ChannelA
 
@@ -21,7 +21,7 @@ async def test_adapter_sends_stable_attempt_key_and_validates_result(outcome):
         assert body["payment_id"] == str(cmd.payment_id)
         assert body["amount_minor"] == cmd.data.amount_minor
         assert body["channel_id"] == "A"
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "attempt_id": str(cmd.attempt_id),
@@ -31,8 +31,8 @@ async def test_adapter_sends_stable_attempt_key_and_validates_result(outcome):
             },
         )
 
-    async with httpx.AsyncClient(
-        base_url="http://channel", transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        base_url="http://channel", transport=httpx2.MockTransport(handler)
     ) as client:
         result = await ChannelA(client, 1).execute(cmd)
     assert result.outcome == (outcome if outcome in {"succeeded", "failed"} else "unknown")
@@ -58,9 +58,9 @@ async def test_adapter_sends_stable_attempt_key_and_validates_result(outcome):
     ],
 )
 async def test_uncertain_http_response_is_never_reported_as_failed(status, body, reason):
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         base_url="http://channel",
-        transport=httpx.MockTransport(lambda _: httpx.Response(status, json=body)),
+        transport=httpx2.MockTransport(lambda _: httpx2.Response(status, json=body)),
     ) as client:
         result = await ChannelA(client, 1).execute(command())
     assert result.outcome == "unknown" and result.reason_code == reason
@@ -69,16 +69,16 @@ async def test_uncertain_http_response_is_never_reported_as_failed(status, body,
 @pytest.mark.parametrize(
     "error,reason",
     [
-        (httpx.ConnectError("offline"), "CHANNEL_UNAVAILABLE"),
-        (httpx.ReadTimeout("late"), "CHANNEL_TIMEOUT"),
+        (httpx2.ConnectError("offline"), "CHANNEL_UNAVAILABLE"),
+        (httpx2.ReadTimeout("late"), "CHANNEL_TIMEOUT"),
     ],
 )
 async def test_network_error_is_unknown(error, reason):
     def handler(_):
         raise error
 
-    async with httpx.AsyncClient(
-        base_url="http://channel", transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        base_url="http://channel", transport=httpx2.MockTransport(handler)
     ) as client:
         result = await ChannelA(client, 1).execute(command())
     assert result.outcome == "unknown" and result.reason_code == reason
@@ -88,8 +88,8 @@ async def test_total_deadline_applies_even_if_transport_does_not_enforce_timeout
     async def handler(_):
         await asyncio.Event().wait()
 
-    async with httpx.AsyncClient(
-        base_url="http://channel", transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        base_url="http://channel", transport=httpx2.MockTransport(handler)
     ) as client:
         result = await ChannelA(client, 0.02).execute(command())
     assert result.outcome == "unknown" and result.reason_code == "CHANNEL_TIMEOUT"

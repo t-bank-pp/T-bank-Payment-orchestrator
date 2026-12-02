@@ -6,7 +6,7 @@ import os
 from contextlib import ExitStack
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from contracts import ATTEMPT_EVENTS, decode_attempt_result_event
@@ -54,9 +54,9 @@ def worker_process(url, path, accepted, requests, *, hold_reply):
                 await asyncio.Event().wait()
 
         try:
-            async with httpx.AsyncClient(
+            async with httpx2.AsyncClient(
                 base_url="http://demo",
-                transport=httpx.ASGITransport(app=app),
+                transport=httpx2.ASGITransport(app=app),
                 event_hooks={"request": [count_post], "response": [after_response]},
             ) as client:
                 channel = ChannelA(client, settings.execution_request_timeout)
@@ -80,7 +80,7 @@ def stop_process(process):
 async def test_process_crash_after_debit_recovers_and_replays(executor_database, tmp_path):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     db, cmd = executor_database, command()
     path = tmp_path / "channel.sqlite3"
     ctx = multiprocessing.get_context("spawn")

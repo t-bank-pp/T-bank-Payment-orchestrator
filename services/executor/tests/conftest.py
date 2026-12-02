@@ -32,10 +32,8 @@ def executor_migrate():
 
 
 @pytest.fixture
-async def executor_database():
-    maintenance_url = os.getenv("TEST_EXECUTOR_DATABASE_URL")
-    if not maintenance_url:
-        pytest.skip("Set TEST_EXECUTOR_DATABASE_URL to run executor PostgreSQL tests")
+async def executor_database(integration_services):
+    maintenance_url = integration_services.executor_url
     url = make_url(maintenance_url)
     admin = await asyncpg.connect(
         url.set(drivername="postgresql").render_as_string(hide_password=False), timeout=5
@@ -63,12 +61,12 @@ async def executor_database():
 
 
 @pytest.fixture
-async def consumer_payment_database(executor_database):
+async def consumer_payment_database(integration_services):
     """A second isolated DB for the payment side of the Kafka integration check."""
     from payment.config import Settings as PaymentSettings
     from payment.db.session import Database as PaymentDatabase
 
-    url = executor_database.engine.url
+    url = make_url(integration_services.payment_url)
     admin = await asyncpg.connect(
         url.set(drivername="postgresql", database="postgres").render_as_string(hide_password=False)
     )

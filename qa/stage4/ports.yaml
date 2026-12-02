@@ -1,3 +1,7 @@
 services:
   kafka:
     ports: !reset []
+  postgres:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+  executor-postgres:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]

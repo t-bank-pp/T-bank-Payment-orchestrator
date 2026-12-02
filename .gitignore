@@ -13,3 +13,5 @@ htmlcov/
 build/
 dist/
 .DS_Store
+
+reports/

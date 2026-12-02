@@ -3,7 +3,7 @@ import os
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from contracts import ATTEMPT_COMMANDS, ATTEMPT_EVENTS
@@ -32,7 +32,7 @@ async def test_lost_result_recovered_through_kafka_without_second_channel_call(
 ):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     executor, payment = executor_database, consumer_payment_database
     payment_settings = PaymentSettings(
         database_url=payment.engine.url.render_as_string(hide_password=False), _env_file=None
@@ -61,9 +61,9 @@ async def test_lost_result_recovered_through_kafka_without_second_channel_call(
             await consumer.start()
             await consumer.seek_to_end()
         await producer.start()
-        async with httpx.AsyncClient(
+        async with httpx2.AsyncClient(
             base_url="http://demo",
-            transport=httpx.ASGITransport(app=create_app(DemoSettings(database=path))),
+            transport=httpx2.ASGITransport(app=create_app(DemoSettings(database=path))),
             event_hooks={"request": [count_calls]},
         ) as client:
             channel = ChannelA(client, 1)

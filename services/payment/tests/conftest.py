@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import asyncpg
-import httpx
+import httpx2
 import pytest
 from payment.config import Settings
 from payment.db.session import Database
@@ -26,7 +26,7 @@ def app_settings() -> Settings:
 
 
 @pytest.fixture
-async def client(app_settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
+async def client(app_settings: Settings) -> AsyncIterator[httpx2.AsyncClient]:
     async with api_client(app_settings) as client:
         yield client
 
@@ -46,10 +46,8 @@ def run_alembic(database_url: str, *arguments: str) -> subprocess.CompletedProce
 
 
 @pytest.fixture
-async def empty_database() -> AsyncIterator[str]:
-    maintenance_url = os.getenv("TEST_DATABASE_URL")
-    if not maintenance_url:
-        pytest.skip("Set TEST_DATABASE_URL to run PostgreSQL integration tests")
+async def empty_database(integration_services) -> AsyncIterator[str]:
+    maintenance_url = integration_services.payment_url
     url = make_url(maintenance_url)
     admin = await asyncpg.connect(
         url.set(drivername="postgresql").render_as_string(hide_password=False),

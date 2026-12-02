@@ -11,6 +11,7 @@
 - [Сравнение cheapest/weighted, seed 20261201](docs/routing-comparison.md) · [данные и снимки решений](docs/routing-comparison.json)
 - [Подтверждённые результаты и порядок итоговой приёмки](docs/VERIFICATION.md)
 - [Проверки, группы и отчёты CI](TESTING.md)
+- [Зависимости, HTTPX2 и плановое обновление](docs/DEPENDENCIES.md)
 - [Executor: исполнение и lease](services/executor/EXECUTION.md) · [сверка и callbacks](services/executor/RESULTS.md) · [каналы A/B/C](services/executor/CHANNELS.md)
 - [Панель платежей на локальном стенде](http://127.0.0.1:8000/panel/payments) — фильтр по статусу, попытки и причины выбора маршрута.
 
@@ -211,7 +212,7 @@ Python 3.12, установка из корня:
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.lock
+python -m pip install --require-hashes -r requirements-dev.lock
 python -m pip install --no-deps -e . -e libs/contracts -e services/executor
 cp .env.example .env
 ```
@@ -222,15 +223,15 @@ ruff format --check .
 mypy
 mypy --config-file libs/contracts/pyproject.toml libs/contracts/contracts
 
-TEST_DATABASE_URL=postgresql+asyncpg://payment:payment@127.0.0.1:55432/postgres \
-TEST_EXECUTOR_DATABASE_URL=postgresql+asyncpg://executor:executor@127.0.0.1:55433/postgres \
-TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092 pytest -q
+python -m pytest -q
 ```
 
-[TESTING.md](TESTING.md) описывает подготовку топиков, группы, JUnit и сводку CI.
-Без тестовых переменных соответствующие интеграционные проверки пропускаются;
-полный прогон и CI должны пройти без пропусков. Тесты создают отдельные базы,
-обычные worker на время прогона остановлены.
+Достаточно работающего Docker: Testcontainers сам запускает две PostgreSQL 16
+и Kafka 4.1.2 на свободных портах, применяет миграции и создаёт топики. После
+прогона контейнеры удаляются. Адреса демонстрационного стенда тестам не нужны.
+Без Docker интеграционные проверки завершаются с явной ошибкой; модульные
+запускаются отдельно: `python -m pytest -q -m "not integration and not kafka"`.
+[TESTING.md](TESTING.md) описывает изоляцию, группы, JUnit и сводку CI.
 
 `services/payment/src/payment` содержит API, маршрутизацию, применение результатов,
 восстановление и publisher/consumer. `services/executor` — исполнение, адаптеры,

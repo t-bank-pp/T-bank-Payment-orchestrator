@@ -148,14 +148,11 @@ docker compose --profile demo --profile reconciliation up -d --scale executor-wo
 docker compose --profile demo ps executor-worker
 ```
 
-Для воспроизводимого теста достаточно PostgreSQL Executor и Kafka. Из корня
-репозитория, в окружении с установленными зависимостями проекта, выполните:
+Для воспроизводимого теста достаточно работающего Docker и установленных
+dev-зависимостей. Testcontainers готовит PostgreSQL и Kafka автоматически. Из корня
+репозитория выполните:
 
 ```sh
-docker compose up -d --wait executor-postgres kafka
-docker compose run --rm kafka-init
-TEST_EXECUTOR_DATABASE_URL=postgresql+asyncpg://executor:executor@127.0.0.1:55433/postgres \
-TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092 \
 python -m pytest -q services/executor/tests/test_process_recovery.py
 ```
 

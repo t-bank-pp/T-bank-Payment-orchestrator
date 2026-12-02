@@ -24,6 +24,9 @@ class Base(DeclarativeBase):
 class ExecutorAttempt(Base):
     __tablename__ = "executor_attempts"
     __table_args__ = (
+        Index("ix_executor_attempts_state_created", "state", "created_at", "attempt_id"),
+        Index("ix_executor_attempts_state_lease", "state", "lease_expires_at"),
+        Index("ix_executor_attempts_state_reconcile", "state", "next_reconcile_at", "attempt_id"),
         CheckConstraint(
             "state IN ('queued','in_progress','succeeded','failed','unknown')",
             name="ck_executor_attempts_state",

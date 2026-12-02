@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from conftest import run_alembic
 from contracts import (
     ATTEMPT_EVENTS,
     AttemptResult,
@@ -18,6 +17,8 @@ from payment.db.models import InboxEvent, OutboxMessage, Payment, PaymentAttempt
 from payment.use_cases.create_payment import create_payment
 from payment_test_support import api_client
 from sqlalchemy import event, func, select
+
+from conftest import run_alembic
 
 pytestmark = pytest.mark.integration
 

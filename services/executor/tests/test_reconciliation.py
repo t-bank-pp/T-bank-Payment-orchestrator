@@ -1,7 +1,7 @@
 import asyncio
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from executor.channel_a import ChannelA
 from executor.db.models import ExecutorAttempt
@@ -26,8 +26,8 @@ async def test_status_resolves_timeout_after_debit_without_new_post(executor_dat
     await accept(db, cmd)
     demo = DemoSettings(database=tmp_path / "ledger.sqlite3", delay_seconds=0.5)
     config = settings().model_copy(update={"execution_request_timeout": 0.1})
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=create_app(demo))
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.ASGITransport(app=create_app(demo))
     ) as client:
         channel = ChannelA(client, 0.1)
         assert await execute_next(db, channel, config)
@@ -50,10 +50,10 @@ async def test_uncertain_status_preserves_unknown_and_reschedules(executor_datab
     async def reply(request):
         methods.append(request.method)
         if kind == "network":
-            raise httpx.ConnectError("offline", request=request)
+            raise httpx2.ConnectError("offline", request=request)
         if kind == "timeout":
-            raise httpx.ReadTimeout("late", request=request)
-        return httpx.Response(
+            raise httpx2.ReadTimeout("late", request=request)
+        return httpx2.Response(
             int(kind) if kind in {"404", "500"} else 200,
             json={
                 "attempt_id": str(uuid4() if kind == "wrong_id" else cmd.attempt_id),
@@ -63,8 +63,8 @@ async def test_uncertain_status_preserves_unknown_and_reschedules(executor_datab
             },
         )
 
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.MockTransport(reply)
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.MockTransport(reply)
     ) as client:
         assert await reconcile_next(db, ChannelA(client, 0.1), settings())
         assert not await reconcile_next(db, ChannelA(client, 0.1), settings())

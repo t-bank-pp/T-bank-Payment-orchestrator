@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-import httpx
+import httpx2
 from contracts import ExecuteAttempt
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,7 +37,7 @@ class ChannelA(HttpChannel):
     async def status(self, command: ExecuteAttempt) -> ExecutionResult:
         return await self._request(command, "GET", f"/attempts/{command.attempt_id}")
 
-    def _read_reply(self, command: ExecuteAttempt, response: httpx.Response) -> ExecutionResult:
+    def _read_reply(self, command: ExecuteAttempt, response: httpx2.Response) -> ExecutionResult:
         if response.status_code != 200:
             return ExecutionResult("unknown", "CHANNEL_HTTP_ERROR")
         reply = ChannelReply.model_validate_json(response.content)

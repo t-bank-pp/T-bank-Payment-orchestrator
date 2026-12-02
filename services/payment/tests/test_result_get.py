@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from contracts import ATTEMPT_EVENTS, AttemptResult, decode_execute_attempt, encode
 from payment.config import Settings
@@ -25,8 +25,8 @@ async def test_get_reflects_event_and_duplicate(migrated_database, outcome, stat
     )
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://payment"
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://payment"
         ) as client,
     ):
         created = await client.post(

@@ -1,9 +1,9 @@
-import httpx
+import httpx2
 from payment.db.session import Database
 
 
 async def test_docs_and_liveness_start_without_opening_a_database_connection(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ):
     assert (await client.get("/docs")).status_code == 200
     schema = (await client.get("/openapi.json")).json()
@@ -34,14 +34,16 @@ async def test_docs_and_liveness_start_without_opening_a_database_connection(
         )
 
 
-async def test_invalid_payment_uuid_is_rejected_before_querying_database(client: httpx.AsyncClient):
+async def test_invalid_payment_uuid_is_rejected_before_querying_database(
+    client: httpx2.AsyncClient,
+):
     response = await client.get("/payments/not-a-uuid")
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["path", "payment_id"]
 
 
 async def test_readiness_returns_503_when_database_is_unavailable(
-    monkeypatch, client: httpx.AsyncClient
+    monkeypatch, client: httpx2.AsyncClient
 ):
     async def unavailable(self):
         raise OSError("connection refused")

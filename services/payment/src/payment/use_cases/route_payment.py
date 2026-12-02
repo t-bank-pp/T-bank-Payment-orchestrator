@@ -204,8 +204,8 @@ async def route_payment(
         number=number,
         decision=decision,
         attempt_id=attempt_id,
+        next_recovery_at=now + timedelta(seconds=recovery_interval),
     )
-    attempt.next_recovery_at = now + timedelta(seconds=recovery_interval)
     payment.status = "in_progress"
     payment.next_route_at = None
     await session.flush()

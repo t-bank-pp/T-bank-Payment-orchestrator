@@ -2,7 +2,7 @@ import asyncio
 import errno
 import socket
 
-import httpx
+import httpx2
 import pytest
 from executor.channel_a import ChannelA
 from executor.channel_b import ChannelB
@@ -36,8 +36,8 @@ async def test_pre_acceptance_503_retries_same_request_before_fallback(
         requests.append((request.content, request.headers.raw))
 
     monkeypatch.setattr("executor.http_channel.asyncio.sleep", sleep)
-    transport = httpx.ASGITransport(app=factory(settings(database=path)))
-    async with httpx.AsyncClient(
+    transport = httpx2.ASGITransport(app=factory(settings(database=path)))
+    async with httpx2.AsyncClient(
         base_url="http://demo", transport=transport, event_hooks={"request": [record]}
     ) as client:
         result = await adapter(client, 2).execute(extra_command(channel, "demo-unavailable"))
@@ -64,12 +64,12 @@ async def test_only_confirmed_pre_acceptance_is_retried(failure, count, outcome,
         nonlocal calls
         calls += 1
         if failure == "refused":
-            raise httpx.ConnectError("connect") from ConnectionRefusedError(errno.ECONNREFUSED, "")
+            raise httpx2.ConnectError("connect") from ConnectionRefusedError(errno.ECONNREFUSED, "")
         if failure == "timeout":
-            raise httpx.ReadTimeout("late")
+            raise httpx2.ReadTimeout("late")
         if failure == "503":
-            return httpx.Response(503)
-        return httpx.Response(
+            return httpx2.Response(503)
+        return httpx2.Response(
             200,
             json={
                 "attempt_id": str(cmd.attempt_id),
@@ -79,8 +79,8 @@ async def test_only_confirmed_pre_acceptance_is_retried(failure, count, outcome,
             },
         )
 
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.MockTransport(handler)
     ) as client:
         result = await ChannelA(client, 2).execute(cmd)
     assert (calls, result.outcome, result.fallback_allowed) == (count, outcome, fallback)
@@ -98,10 +98,10 @@ async def test_concurrency_is_limited_independently_per_channel():
             entered.set()
         await release.wait()
         active -= 1
-        return httpx.Response(409)
+        return httpx2.Response(409)
 
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.MockTransport(handler)
     ) as client:
         channel_a, channel_b = ChannelA(client, 2, 1), ChannelB(client, 2, 1)
         async with asyncio.TaskGroup() as group:
@@ -118,7 +118,9 @@ async def test_concurrency_is_limited_independently_per_channel():
 async def test_real_transport_preserves_connection_refusal():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        async with httpx.AsyncClient(trust_env=False) as client:
-            with pytest.raises(httpx.ConnectError) as failure:
-                await client.get(f"http://127.0.0.1:{sock.getsockname()[1]}")
+        port = sock.getsockname()[1]
+    # A bound non-listening socket times out on macOS; a closed local port refuses.
+    async with httpx2.AsyncClient(trust_env=False, timeout=1) as client:
+        with pytest.raises(httpx2.ConnectError) as failure:
+            await client.get(f"http://127.0.0.1:{port}")
     assert connection_refused(failure.value)

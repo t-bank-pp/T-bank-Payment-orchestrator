@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,23 +8,26 @@ version = "0.1.0"
 description = "Payment-service foundation for a synthetic payment orchestrator"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.115,<1",
-  "uvicorn>=0.34,<1",
-  "SQLAlchemy[asyncio]>=2.0,<2.1",
-  "asyncpg>=0.30,<1",
-  "alembic>=1.14,<2",
-  "pydantic-settings>=2.7,<3",
-  "aiokafka>=0.12,<1",
-  "httpx>=0.27,<1",
+  "fastapi==0.162.0",
+  "uvicorn==0.54.0",
+  "SQLAlchemy[asyncio]==2.0.55",
+  "asyncpg==0.32.0",
+  "alembic==1.20.1",
+  "pydantic-settings==2.16.1",
+  "aiokafka==0.15.0",
+  "httpx2==2.17.0",
   "Jinja2==3.1.6",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8,<10",
-  "pytest-asyncio>=0.24,<2",
-  "ruff>=0.9,<1",
-  "mypy>=1.14,<2",
+  "uv==0.13.12",
+  "setuptools==84.2.1",
+  "pytest==9.1.1",
+  "pytest-asyncio==1.4.1",
+  "ruff==0.17.2",
+  "mypy==1.20.2",
+  "testcontainers==4.15.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -37,8 +40,8 @@ payment = ["templates/*.html", "static/*.js", "static/*.css"]
 testpaths = ["services/payment/tests", "services/executor/tests", "libs/contracts/tests"]
 asyncio_mode = "auto"
 markers = [
-  "integration: requires TEST_DATABASE_URL and PostgreSQL 16",
-  "kafka: requires TEST_KAFKA_BOOTSTRAP_SERVERS and a real Kafka broker",
+  "integration: starts isolated PostgreSQL/Kafka through Testcontainers; requires Docker",
+  "kafka: delivery checks against the isolated real Kafka broker",
 ]
 
 [tool.ruff]

@@ -21,7 +21,7 @@ async def test_saved_result_reaches_kafka_with_stable_identity(
 ):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     db, cmd = executor_database, command()
     await accept(db, cmd)
     claim = await claim_next(db, 60)
