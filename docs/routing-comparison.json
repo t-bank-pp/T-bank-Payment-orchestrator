@@ -79,8 +79,6 @@
             "strategy": "cheapest",
             "candidates": {
               "A": {
-                "score": 0.25,
-                "p95_ms": 527,
                 "policy": {
                   "enabled": true,
                   "fee_bps": 0,
@@ -90,16 +88,9 @@
                   "default_latency_ms": 100
                 },
                 "excluded": [],
-                "cost_minor": 10,
-                "sample_size": 1,
-                "success_rate": 0.0,
-                "normalized_p95_ms": 1.0,
-                "scoring_success_rate": 0.9,
-                "normalized_cost_minor": 0.0
+                "cost_minor": 10
               },
               "B": {
-                "score": 0.16999999999999998,
-                "p95_ms": 52,
                 "policy": {
                   "enabled": true,
                   "fee_bps": 0,
@@ -109,16 +100,9 @@
                   "default_latency_ms": 150
                 },
                 "excluded": [],
-                "cost_minor": 20,
-                "sample_size": 1,
-                "success_rate": 1.0,
-                "normalized_p95_ms": 0.0,
-                "scoring_success_rate": 0.9,
-                "normalized_cost_minor": 0.4
+                "cost_minor": 20
               },
               "C": {
-                "score": 0.4123157894736842,
-                "p95_ms": 200,
                 "policy": {
                   "enabled": true,
                   "fee_bps": 0,
@@ -128,19 +112,14 @@
                   "default_latency_ms": 200
                 },
                 "excluded": [],
-                "cost_minor": 35,
-                "sample_size": 0,
-                "success_rate": null,
-                "normalized_p95_ms": 0.31157894736842107,
-                "scoring_success_rate": 0.9,
-                "normalized_cost_minor": 1.0
+                "cost_minor": 35
               }
             },
             "decided_at": "2026-01-01T00:00:01+00:00",
             "schema_version": 1,
             "selected_channel": "A",
             "transition_reason": "initial",
-            "metrics_window_seconds": 300
+            "metrics_window_seconds": null
           }
         },
         {
@@ -169,7 +148,6 @@
             "strategy": "cheapest",
             "candidates": {
               "A": {
-                "p95_ms": 565,
                 "policy": {
                   "enabled": true,
                   "fee_bps": 0,
@@ -181,14 +159,9 @@
                 "excluded": [
                   "already_tried"
                 ],
-                "cost_minor": 10,
-                "sample_size": 2,
-                "success_rate": 0.0,
-                "scoring_success_rate": 0.9
+                "cost_minor": 10
               },
               "B": {
-                "score": 0.04999999999999999,
-                "p95_ms": 52,
                 "policy": {
                   "enabled": true,
                   "fee_bps": 0,
@@ -198,16 +171,9 @@
                   "default_latency_ms": 150
                 },
                 "excluded": [],
-                "cost_minor": 20,
-                "sample_size": 1,
-                "success_rate": 1.0,
-                "normalized_p95_ms": 0.0,
-                "scoring_success_rate": 0.9,
-                "normalized_cost_minor": 0.0
+                "cost_minor": 20
               },
               "C": {
-                "score": 0.55,
-                "p95_ms": 200,
                 "policy": {
                   "enabled": true,
                   "fee_bps": 0,
@@ -217,19 +183,14 @@
                   "default_latency_ms": 200
                 },
                 "excluded": [],
-                "cost_minor": 35,
-                "sample_size": 0,
-                "success_rate": null,
-                "normalized_p95_ms": 1.0,
-                "scoring_success_rate": 0.9,
-                "normalized_cost_minor": 1.0
+                "cost_minor": 35
               }
             },
             "decided_at": "2026-01-01T00:00:01+00:00",
             "schema_version": 1,
             "selected_channel": "B",
             "transition_reason": "confirmed_technical_failure",
-            "metrics_window_seconds": 300
+            "metrics_window_seconds": null
           }
         }
       ]
