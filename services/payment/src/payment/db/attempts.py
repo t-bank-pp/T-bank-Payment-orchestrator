@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -14,6 +15,7 @@ async def add_attempt(
     channel_id: str,
     decision: dict[str, Any],
     attempt_id: UUID | None = None,
+    next_recovery_at: datetime | None = None,
 ) -> PaymentAttempt:
     # Flush only: the caller owns the transaction and commits it together with other writes.
     attempt = PaymentAttempt(
@@ -22,6 +24,7 @@ async def add_attempt(
         number=number,
         channel_id=channel_id,
         decision=decision,
+        next_recovery_at=next_recovery_at,
     )
     session.add(attempt)
     await session.flush()

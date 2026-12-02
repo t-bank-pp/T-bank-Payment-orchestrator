@@ -27,10 +27,10 @@ class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
         Index(
-            "ix_payments_recovery_candidates",
-            "updated_at",
+            "ix_payments_routing_due",
+            "next_route_at",
             "id",
-            postgresql_where=text("status IN ('routing', 'in_progress', 'pending')"),
+            postgresql_where=text("status = 'routing'"),
         ),
         CheckConstraint("amount_minor > 0", name="positive_amount"),
         CheckConstraint("version >= 0", name="nonnegative_version"),
@@ -66,6 +66,18 @@ class PaymentAttempt(Base):
     __tablename__ = "payment_attempts"
     __table_args__ = (
         UniqueConstraint("payment_id", "number"),
+        Index(
+            "ix_payment_attempts_recovery_due",
+            "next_recovery_at",
+            "payment_id",
+            postgresql_where=text("outcome IS NULL AND next_recovery_at IS NOT NULL"),
+        ),
+        Index(
+            "ix_payment_attempts_recovery_legacy",
+            "created_at",
+            "payment_id",
+            postgresql_where=text("outcome IS NULL AND next_recovery_at IS NULL"),
+        ),
         Index("ix_payment_attempts_channel_stats", "channel_id", "stats_at", "attempt_id"),
         CheckConstraint("number > 0", name="positive_number"),
         CheckConstraint("result_version >= 0", name="nonnegative_result_version"),
