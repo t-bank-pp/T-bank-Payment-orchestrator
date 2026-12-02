@@ -8,6 +8,9 @@ on:
       - services/payment/src/payment/db/**
       - services/payment/src/payment/recovery.py
       - services/payment/migrations/**
+      - services/executor/src/**
+      - services/executor/migrations/**
+      - requirements.lock
       - qa/stage4/**
       - .github/workflows/payment-load.yml
 
