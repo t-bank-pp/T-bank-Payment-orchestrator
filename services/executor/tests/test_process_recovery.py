@@ -6,7 +6,7 @@ import os
 from contextlib import ExitStack
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from contracts import ATTEMPT_EVENTS, decode_attempt_result_event
@@ -54,9 +54,9 @@ def worker_process(url, path, accepted, requests, *, hold_reply):
                 await asyncio.Event().wait()
 
         try:
-            async with httpx.AsyncClient(
+            async with httpx2.AsyncClient(
                 base_url="http://demo",
-                transport=httpx.ASGITransport(app=app),
+                transport=httpx2.ASGITransport(app=app),
                 event_hooks={"request": [count_post], "response": [after_response]},
             ) as client:
                 channel = ChannelA(client, settings.execution_request_timeout)

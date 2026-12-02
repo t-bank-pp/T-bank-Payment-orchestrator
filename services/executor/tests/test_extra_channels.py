@@ -1,7 +1,7 @@
 import json
 import time
 
-import httpx
+import httpx2
 import pytest
 from executor.channel_b import ChannelB
 from executor.channel_c import ChannelC
@@ -44,8 +44,8 @@ async def test_extra_channel_apis_are_idempotent_and_survive_restart(
         else ChannelCSettings(database=path, callback_delay=0)
     )
     app_factory, adapter = (create_b_app, ChannelB) if channel == "B" else (create_c_app, ChannelC)
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=app_factory(settings))
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.ASGITransport(app=app_factory(settings))
     ) as client:
         provider = adapter(client, 1)
         first = await provider.execute(cmd)
@@ -57,8 +57,8 @@ async def test_extra_channel_apis_are_idempotent_and_survive_restart(
         assert (await provider.execute(changed)).outcome == "unknown"
     assert ledger(path) == (1, charge)
     before = DemoStore(path).pending_callback()
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=app_factory(settings))
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.ASGITransport(app=app_factory(settings))
     ) as client:
         replay = await adapter(client, 1).execute(cmd)
     assert replay.provider_operation_id == first.provider_operation_id
@@ -70,9 +70,9 @@ async def test_extra_channel_apis_are_idempotent_and_survive_restart(
 async def test_callback_queue_retries_with_the_same_event(tmp_path, monkeypatch):
     path = tmp_path / "ledger.sqlite3"
     cmd = extra_command("C")
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         base_url="http://demo",
-        transport=httpx.ASGITransport(
+        transport=httpx2.ASGITransport(
             app=create_c_app(ChannelCSettings(database=path, callback_delay=0))
         ),
     ) as api:
@@ -82,9 +82,9 @@ async def test_callback_queue_retries_with_the_same_event(tmp_path, monkeypatch)
 
     def handler(request):
         received.append(request.content)
-        return httpx.Response(503 if len(received) == 1 else 200)
+        return httpx2.Response(503 if len(received) == 1 else 200)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as client:
         assert await deliver_next(store, client, config)
         pending = store.pending_callback()
         # Retry scheduling is durable, independent of a worker's memory.

@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 import pytest
 from executor.config import Settings
 from executor.main import create_app
@@ -13,8 +13,8 @@ async def test_live_and_ready_with_own_database(executor_database):
         )
     )
     async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://executor"
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://executor"
         ) as client:
             assert (await client.get("/health/live")).status_code == 200
             assert (await client.get("/health/ready")).json() == {"status": "ok"}
@@ -29,8 +29,8 @@ async def test_live_survives_unavailable_database_and_ready_is_503():
         )
     )
     async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://executor"
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://executor"
         ) as client:
             assert (await client.get("/health/live")).status_code == 200
             response = await client.get("/health/ready")

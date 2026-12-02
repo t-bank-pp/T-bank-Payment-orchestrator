@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import asyncpg
-import httpx
+import httpx2
 import pytest
 from payment.config import Settings
 from payment.db.session import Database
@@ -26,7 +26,7 @@ def app_settings() -> Settings:
 
 
 @pytest.fixture
-async def client(app_settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
+async def client(app_settings: Settings) -> AsyncIterator[httpx2.AsyncClient]:
     async with api_client(app_settings) as client:
         yield client
 

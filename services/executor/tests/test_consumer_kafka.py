@@ -2,7 +2,7 @@ import asyncio
 import os
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from contracts import ATTEMPT_COMMANDS, encode
@@ -71,8 +71,8 @@ async def test_post_outbox_kafka_to_executor_with_restart(
             )
         )
         async with app.router.lifespan_context(app):
-            async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://payment"
+            async with httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app=app), base_url="http://payment"
             ) as api:
                 response = await api.post(
                     "/payments",
