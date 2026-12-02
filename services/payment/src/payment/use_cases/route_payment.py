@@ -101,15 +101,18 @@ async def route_payment(
             )
             for key, policy in channels.items()
         }
-    attempts = list(
-        (
-            await session.execute(
-                select(PaymentAttempt.number, PaymentAttempt.channel_id)
-                .where(PaymentAttempt.payment_id == payment.id)
-                .order_by(PaymentAttempt.number)
-            )
-        ).all()
-    )
+    # Initial routing runs inside the transaction that just inserted the payment.
+    attempts = []
+    if transition_reason != "initial":
+        attempts = list(
+            (
+                await session.execute(
+                    select(PaymentAttempt.number, PaymentAttempt.channel_id)
+                    .where(PaymentAttempt.payment_id == payment.id)
+                    .order_by(PaymentAttempt.number)
+                )
+            ).all()
+        )
     tried = {x.channel_id for x in attempts}
     health = await read_health(session)
     unavailable = {}
