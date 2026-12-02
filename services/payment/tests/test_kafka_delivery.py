@@ -22,7 +22,7 @@ async def test_post_to_real_kafka_preserves_key_and_ids(
 ):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS for real Kafka checks")
+        pytest.fail("Kafka infrastructure fixture was not started")
     db = migrated_database
     consumer = AIOKafkaConsumer(
         ATTEMPT_COMMANDS,

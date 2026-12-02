@@ -67,7 +67,7 @@ async def test_post_kafka_channel_refinement_and_get(
 ):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     db, payment = executor_database, consumer_payment_database
     config = ExecutorSettings(
         database_url=db.engine.url.render_as_string(hide_password=False),

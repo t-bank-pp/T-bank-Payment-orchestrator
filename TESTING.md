@@ -17,9 +17,55 @@
 
 ## Повторный запуск
 
-Workflow запускается при push и pull request. Для ручного запуска: **Actions → Payment checks → Run workflow → main**. Зависимости закреплены в `requirements-dev.lock`, версии инфраструктуры и переменные окружения указаны в `.github/workflows/ci.yml`.
+Workflow запускается при push и pull request. Для ручного запуска: **Actions → Payment checks → Run workflow → main**. Зависимости закреплены в `requirements-dev.lock`, инфраструктура задаётся общей pytest-фикстурой в `conftest.py`.
 
-Для локального воспроизведения подготовьте PostgreSQL и Kafka, установите зависимости и примените миграции по шагам workflow. Из корня репозитория выполните `python scripts/run_test_group.py <группа>` (contracts, payment, execution, delivery, reconciliation или channels). После всех шести групп выполните `python scripts/qa_summary.py`. Отчёты появятся в `reports/`. Не используйте для тестов БД с нужными данными; интеграционные тесты создают и очищают тестовое окружение.
+После установки зависимостей по README включите Docker Desktop/Engine и выполните
+из корня репозитория одну команду:
+
+```sh
+python -m pytest -q --junitxml=reports/local.xml
+```
+
+Compose, ручные миграции, топики и переменные адресов не нужны. Testcontainers
+4.15.0 запускает две независимые PostgreSQL `postgres:16-alpine` и настоящий
+`apache/kafka:4.1.2`. Порты назначает Docker; внешний advertised listener Kafka
+получает фактический порт. Используется общий DockerContainer, поскольку модуль
+KafkaContainer этой версии рассчитан на Confluent image. Готовность PostgreSQL
+проверяется запросом, Kafka — broker API и AdminClient. Фикстура применяет миграции
+и `alembic check` обеих схем, создаёт attempt.commands / attempt.events по три
+партиции и передаёт адреса существующим тестам.
+
+Каждая pytest-сессия получает новые контейнеры без общего хранилища. На каждый
+проверяемый случай создаётся отдельная БД с UUID; consumer groups и платежи также
+имеют уникальные ID. Межсервисные проверки используют Payment PostgreSQL для
+Payment и Executor PostgreSQL для Executor. После успеха, ошибки теста или
+неполного запуска зарегистрированная очистка удаляет только созданные контейнеры
+и их тома. Ryuk дополнительно страхует аварийное завершение процесса. Проверки
+исполнения сами создают отдельные SQLite-журналы виртуальных каналов.
+
+Диагностика сохраняется в `reports/infrastructure/<session-id>/`: ID контейнеров,
+образы, порты, логи миграций и каждого сервиса. В Actions эти файлы входят в тот же
+артефакт qa-results, что и JUnit/логи групп. Отдельных Actions services больше нет:
+локально и в CI работает одна фикстура. Каждый вызов группы получает своё окружение.
+
+Для проверки двух последовательных запусков повторите ту же команду с другим
+именем JUnit-файла. ID окружений и порты в services.json покажут их независимость.
+
+Без Docker можно выполнить модульные проверки:
+
+```sh
+python -m pytest -q -m "not integration and not kafka"
+```
+
+Этот выбор не обращается к Docker даже при неверном DOCKER_HOST. При запуске
+интеграционных тестов недоступный Docker даёт явную ошибку, а не skip. Существующие
+TEST_DATABASE_URL / TEST_EXECUTOR_DATABASE_URL / TEST_KAFKA_BOOTSTRAP_SERVERS внутри
+тестовой сессии заменяются адресами её собственных контейнеров и затем восстанавливаются.
+
+Для локального отчёта по группам выполните
+`python scripts/run_test_group.py <группа>` (contracts, payment, execution, delivery,
+reconciliation, channels), затем `python scripts/qa_summary.py`. Запуск групп,
+проверка отсутствия пропусков и формат отчётов совпадают с Actions.
 
 ## Границы результата
 
