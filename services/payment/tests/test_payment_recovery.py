@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from payment.consumer import store_record
-from payment.db.models import InboxEvent, OutboxMessage, PaymentAttempt
+from payment.db.models import InboxEvent, OutboxMessage, Payment, PaymentAttempt
 from payment.recovery import recover_next
 from sqlalchemy import event, func, select, update
 from test_routing_storage import commands, config, create, result_record, stored
@@ -83,6 +83,41 @@ async def test_unknown_stays_on_executor_reconciliation(migrated_database):
     payment, attempts = await stored(db, payment_id)
     assert payment.status == "needs_review" and len(attempts) == 1
     assert attempts[0].recovery_count == 0
+
+
+async def test_due_queues_skip_future_timers_and_respect_payment_lock(migrated_database):
+    db = migrated_database
+    future_ids = [await create(db) for _ in range(25)]
+    legacy_id, due_id = await create(db), await create(db)
+    now = datetime.now(UTC)
+    await ack(db, now - timedelta(seconds=31))
+    async with db.sessions() as session, session.begin():
+        await session.execute(
+            update(PaymentAttempt).values(next_recovery_at=now + timedelta(days=1))
+        )
+        await session.execute(
+            update(PaymentAttempt)
+            .where(PaymentAttempt.payment_id == legacy_id)
+            .values(next_recovery_at=None, created_at=now - timedelta(seconds=31))
+        )
+        await session.execute(
+            update(PaymentAttempt)
+            .where(PaymentAttempt.payment_id == due_id)
+            .values(next_recovery_at=now - timedelta(seconds=1))
+        )
+    # A busy legacy parent must not block recovery of an unrelated expired timer.
+    async with db.sessions() as locked, locked.begin():
+        await locked.scalar(select(Payment).where(Payment.id == legacy_id).with_for_update())
+        assert await asyncio.wait_for(recover_next(db, config(db), now=now), timeout=5)
+        assert (await stored(db, due_id))[1][0].recovery_count == 1
+        assert not await recover_next(db, config(db), now=now)
+    assert await recover_next(db, config(db), now=now)
+    assert (await stored(db, legacy_id))[1][0].recovery_count == 1
+    assert not await recover_next(db, config(db), now=now)
+    for payment_id in future_ids:
+        payment, attempts = await stored(db, payment_id)
+        assert payment.status == "in_progress" and attempts[0].recovery_count == 0
+        assert len(await commands(db, payment_id)) == 1
 
 
 async def test_failure_fallback_inbox_and_statistics_roll_back_together(migrated_database):

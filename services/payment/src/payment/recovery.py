@@ -5,7 +5,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from contracts import ATTEMPT_COMMANDS
-from sqlalchemy import exists, or_, select
+from sqlalchemy import or_, select
 
 from payment.config import Settings
 from payment.db.models import OutboxMessage, Payment, PaymentAttempt
@@ -22,31 +22,42 @@ async def recover_next(
     interval = timedelta(seconds=settings.recovery_interval)
     # All paths lock payment before attempts and outbox, including result consumption.
     async with database.sessions() as session, session.begin():
-        missing = exists(
-            select(PaymentAttempt.attempt_id).where(
-                PaymentAttempt.payment_id == Payment.id,
-                PaymentAttempt.outcome.is_(None),
-                or_(
-                    PaymentAttempt.next_recovery_at <= now,
-                    (PaymentAttempt.next_recovery_at.is_(None))
-                    & (PaymentAttempt.created_at <= now - interval),
-                ),
-            )
-        )
         payment = await session.scalar(
             select(Payment)
-            .where(Payment.status.in_(["routing", "in_progress", "pending"]))
             .where(
-                or_(
-                    (Payment.status == "routing")
-                    & or_(Payment.next_route_at.is_(None), Payment.next_route_at <= now),
-                    (Payment.status.in_(["in_progress", "pending"])) & missing,
-                )
+                Payment.status == "routing",
+                or_(Payment.next_route_at.is_(None), Payment.next_route_at <= now),
             )
-            .order_by(Payment.updated_at, Payment.id)
+            .order_by(Payment.next_route_at.asc().nullsfirst(), Payment.id)
             .limit(1)
             .with_for_update(skip_locked=True)
         )
+        if payment is None:
+            # Legacy attempts have no timer. Their small partial index is separate
+            # from the active timer queue; future timers are never rescanned here.
+            for legacy in (True, False):
+                query = (
+                    select(Payment)
+                    .join(PaymentAttempt, PaymentAttempt.payment_id == Payment.id)
+                    .where(
+                        Payment.status.in_(["in_progress", "pending"]),
+                        PaymentAttempt.outcome.is_(None),
+                    )
+                )
+                if legacy:
+                    query = query.where(
+                        PaymentAttempt.next_recovery_at.is_(None),
+                        PaymentAttempt.created_at <= now - interval,
+                    ).order_by(PaymentAttempt.created_at, PaymentAttempt.payment_id)
+                else:
+                    query = query.where(PaymentAttempt.next_recovery_at <= now).order_by(
+                        PaymentAttempt.next_recovery_at, PaymentAttempt.payment_id
+                    )
+                payment = await session.scalar(
+                    query.limit(1).with_for_update(of=Payment, skip_locked=True)
+                )
+                if payment is not None:
+                    break
         if payment is None:
             return False
         if payment.status == "routing":

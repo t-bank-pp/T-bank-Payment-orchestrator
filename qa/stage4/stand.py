@@ -7,6 +7,7 @@ import os
 import platform
 import subprocess
 import sys
+import threading
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -65,6 +66,29 @@ def sql(query, executor=False):
     ).strip()
 
 
+monitor_stop = threading.Event()
+
+
+def monitor_resources():
+    with (out / "resources.jsonl").open("w") as stream:
+        while not monitor_stop.wait(5):
+            try:
+                sample = subprocess.run(
+                    [*compose, "stats", "--no-stream", "--format", "{{json .}}"],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                record = {"time": time.time(), "data": sample.stdout, "errors": sample.stderr}
+            except subprocess.TimeoutExpired:
+                record = {"time": time.time(), "data": "", "errors": "docker stats timed out"}
+            stream.write(json.dumps(record) + "\n")
+            stream.flush()
+
+
+monitor = threading.Thread(target=monitor_resources, daemon=True)
+
+
 try:
     # Rebuild on every run: cached project images must not hide changed code.
     dc("build")
@@ -81,6 +105,10 @@ try:
         + "\n"
         + dc("ps")
     )
+    for executor in (False, True):
+        sql("CREATE EXTENSION IF NOT EXISTS pg_stat_statements", executor)
+        sql("SELECT pg_stat_statements_reset()", executor)
+    monitor.start()
     subprocess.run([sys.executable, "qa/stage4/drive.py"], check=True)
     trend = []
     end = time.monotonic() + 530
@@ -194,6 +222,21 @@ try:
     if not complete or stats["p95_ms"] >= 200 or stats["arrival_rps"] < 49.99:
         raise SystemExit("TBPO-47: see load.json, invariants.json and drain.json for unmet targets")
 finally:
+    monitor_stop.set()
+    if monitor.is_alive():
+        monitor.join(timeout=20)
+    for executor in (False, True):
+        try:
+            statistics = sql(
+                "SELECT coalesce(json_agg(s), '[]'::json) FROM ("
+                "SELECT query,calls,total_exec_time,mean_exec_time,max_exec_time,rows,"
+                "shared_blks_hit,shared_blks_read,temp_blks_written FROM pg_stat_statements "
+                "ORDER BY total_exec_time DESC LIMIT 30) s",
+                executor,
+            )
+            (out / ("executor-sql.json" if executor else "payment-sql.json")).write_text(statistics)
+        except subprocess.CalledProcessError:
+            pass
     try:
         (out / "services.log").write_text(dc("logs", "--no-color"))
     finally:
