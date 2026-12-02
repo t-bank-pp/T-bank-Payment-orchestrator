@@ -1,21 +1,7 @@
-{% extends "base.html" %}
-{% block content %}
-<h1>Платежи</h1>
-<nav aria-label="Фильтр по статусу">
-<a href="{{ url_for('panel_payments') }}"{% if not status %} aria-current="page"{% endif %}>Все</a>
-{% for key, label in statuses.items() %}
-<a href="{{ url_for('panel_payments').include_query_params(status=key) }}"{% if key == status %} aria-current="page"{% endif %}>{{ label }}</a>
-{% endfor %}</nav>
-<section class="card scroll">
-{% if payments %}<table><thead><tr><th>Платёж</th><th>Получатель</th><th>Сумма</th><th>Статус</th><th>Создан (UTC)</th></tr></thead><tbody>
-{% for p in payments %}<tr>
-<td><a href="{{ url_for('panel_payment', payment_id=p.id) }}"><code>{{ p.id }}</code></a></td>
-<td>{{ p.recipient }}</td><td>{{ p.amount_minor|money }} {{ p.currency }}</td>
-<td><span class="badge {{ p.status }}">{{ statuses[p.status] }}</span></td><td>{{ p.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
-</tr>{% endfor %}</tbody></table>
-{% else %}<p>Платежей не найдено.</p>{% endif %}</section>
-{% if page > 1 or has_next %}<nav aria-label="Страницы">
-{% if page > 1 %}<a href="{{ request.url.include_query_params(page=page-1) }}">Предыдущая</a>{% endif %}
-{% if has_next %}<a href="{{ request.url.include_query_params(page=page+1) }}">Следующая</a>{% endif %}
-</nav>{% endif %}
-{% endblock %}
+{% extends "base.html" %}{% block content %}
+<main id="dashboard"><h1>Платёжный стенд</h1><p class="lead">Настройте ответы каналов и проследите путь тестового платежа.</p>
+<div class="grid"><section class="box"><div class="bar"><h2>Платёжные каналы</h2><span class="pill">A / B / C</span></div><div id="channels"></div></section>
+<section class="box"><h2>Новый платёж</h2><form id="pay"><div class="inputrow"><label class="field">Сумма, ₽<input id="amount" type="number" step=".01" min=".01" max="10000000" value="1250" required></label><div class="field">Правило маршрута<strong style="padding:11px 0">{{ rule }}</strong></div></div><div class="submitrow"><button class="primary">Провести платёж →</button><button type="button" id="repeat">Повторить запрос</button></div><p class="hint">{% if rule == 'По комиссии' %}Сначала пробуем самый дешёвый канал. При равной комиссии первым выбираем канал по алфавиту.{% else %}Применяется настроенное правило маршрутизации.{% endif %}</p><p class="hint">Повтор использует сумму и ключ выбранной операции.</p></form></section></div>
+<section class="box result" aria-live="polite"><div class="bar"><h2 id="title"></h2><span id="kind" class="muted"></span></div><div class="route" id="route"></div><div class="bar foot"><div class="out" id="out"></div><a id="open-card" class="cardlink">Карточка платежа ↗</a></div></section>
+<section class="box"><h2>История платежей</h2><div class="scroll"><table class="history"><thead><tr><th>Платёж</th><th>Сумма</th><th>Маршрут</th><th>Статус</th><th>Списания</th></tr></thead><tbody id="history">{% for p in payments %}<tr data-id="{{ p.id }}"><td><a class="link" title="{{ p.id }}" href="{{ url_for('panel_payment',payment_id=p.id) }}">Платёж №{{ (p.id|string)[:8] }}</a></td><td>{{ p.amount_minor|money }} ₽</td><td data-route>…</td><td data-state>{{ statuses[p.status] }}</td><td data-count>…</td></tr>{% else %}<tr><td colspan="5">Платежей не найдено.</td></tr>{% endfor %}</tbody></table></div><details><summary>Фильтр по статусу{% if status %} · {{ statuses[status] }}{% endif %}</summary><nav aria-label="Статус"><a class="link" href="{{ url_for('panel_payments') }}">Все</a>{% for key,label in statuses.items() %} · <a class="link" href="{{ url_for('panel_payments').include_query_params(status=key) }}">{{ label }}</a>{% endfor %}</nav></details>{% if page > 1 %}<a href="{{ request.url.include_query_params(page=page-1) }}">Предыдущая</a>{% endif %} {% if has_next %}<a href="{{ request.url.include_query_params(page=page+1) }}">Следующая</a>{% endif %}</section></main>
+{% include "controls.html" %}{% endblock %}

@@ -1,20 +1,19 @@
 {% extends "base.html" %}{% from "route.html" import route %}
-{% block title %}{{ 'Платёж ' ~ payment.id if payment else 'Платёж не найден' }}{% endblock %}
+{% block title %}{{ 'Платёж №' ~ (payment.id|string)[:8] if payment else 'Платёж не найден' }} · Оркестратор{% endblock %}
 {% block content %}
-<a href="{{ url_for('panel_payments') }}">← Все платежи</a>
+<main id="detail"><a class="back" href="{{ url_for('panel_payments').include_query_params(selected=payment.id) if payment else url_for('panel_payments') }}">← Платёжный стенд</a>
 {% if not payment %}<h1>Платёж не найден</h1>{% else %}
-<h1>{{ payment.amount_minor|money }} {{ payment.currency }}</h1>
-<p><span class="badge {{ payment.status }}">{{ statuses[payment.status] }}</span> · Получатель: {{ payment.recipient }}</p>
-<p>Платёж <code>{{ payment.id }}</code></p>
-{% if not attempts or payment.routing_decision != attempts[-1].decision %}
-<section class="card"><h2>Последнее решение о маршруте</h2>{{ route(payment.routing_decision) }}</section>{% endif %}
-<h2>История попыток</h2>
-{% for a in attempts %}<article class="card">
-<h3>Попытка {{ a.number }} · Канал {{ a.channel_id }}</h3>
-<p>Ответ канала: <span class="badge {{ a.outcome or '' }}">{{ labels.get(a.outcome, 'Ожидается ответ') }}</span>
-{% if a.reason_code %} · {{ labels.get(a.reason_code, a.reason_code) }}{% if a.reason_code in labels %} (<code>{{ a.reason_code }}</code>){% endif %}{% endif %}
-{% if a.duration_ms is not none %} · {{ a.duration_ms }} мс{% endif %}</p>
-{% if a.provider_operation_id %}<p>Операция канала: <code>{{ a.provider_operation_id }}</code></p>{% endif %}
-<details open><summary>Как выбран маршрут</summary>{{ route(a.decision) }}</details>
-</article>{% else %}<p>Попыток пока нет.</p>{% endfor %}
-{% endif %}{% endblock %}
+<div class="bar heading"><h1 title="{{ payment.id }}">Платёж №{{ (payment.id|string)[:8] }}</h1><span class="pill">{{ statuses[payment.status] }}</span></div>
+<p class="lead">Локальная симуляция · {{ payment.created_at.strftime('%d.%m.%Y %H:%M:%S') }} UTC</p>
+<div class="summary"><div><small>Сумма заказа</small><strong>{{ payment.amount_minor|money }} ₽</strong></div><div><small>Маршрут</small><strong>{{ attempts|map(attribute='channel_id')|join(' → ') or '—' }}</strong></div><div><small>Списано по журналу</small><strong id="debit">…</strong></div></div>
+<div class="grid detailgrid"><section class="box"><h2>Ход платежа</h2><ol class="timeline"><li><strong>Запрос принят</strong><p>Сумма заказа {{ payment.amount_minor|money }} {{ payment.currency }} · {{ payment.recipient }}</p></li>
+{% for a in attempts %}<li style="--delay:{{ loop.index*65 }}ms"><strong>Попытка {{ a.number }} · Канал {{ a.channel_id }}</strong><p>{{ labels.get(a.reason_code, labels.get(a.outcome,'Ожидается ответ')) }}{% if loop.nextitem is defined %}. Следующим выбран канал {{ loop.nextitem.channel_id }}.{% endif %}</p></li>{% else %}<li>Попыток пока нет.</li>{% endfor %}
+<li><strong>{{ statuses[payment.status] }}</strong>{% if payment.status=='needs_review' %}<p>Новая попытка заблокирована до выяснения результата.</p>{% endif %}</li></ol></section>
+<section class="box"><h2>Выбор канала</h2><p class="hint">Условия на момент создания платежа. Каналы упорядочены по комиссии.</p>
+{% set initial = attempts[0].decision if attempts else payment.routing_decision %}
+{% if initial and initial.candidates %}{% for channel,c in initial.candidates.items()|sort(attribute='1.cost_minor') %}
+<div class="auditline"><span class="letter">{{ channel }}</span><div>{{ {'approve':'Подтверждает оплату','delay':'Задерживает подтверждение','reject':'Отказ до списания'}.get((payment.panel_settings or {}).get(channel,{}).get('behavior'),'По настройкам канала') }}<small>{% set a=attempts|selectattr('channel_id','equalto',channel)|first %}{{ 'Попытка ' ~ a.number if a else 'Без попытки' }}</small></div><b>{{ c.cost_minor|money }} ₽</b></div>
+{% endfor %}{% endif %}
+<h3 class="logtitle">Журнал имитатора</h3><div id="ledger" data-id="{{ payment.id }}" data-status="{{ payment.status }}" data-outcomes='{{ attempts|map(attribute="outcome")|list|tojson }}'>Читаем журнал…</div>
+<details><summary>Данные маршрутизации</summary><p>{{ payment.id }}</p>{% for a in attempts %}<p>{{ a.reason_code or '' }}</p>{{ route(a.decision) }}{% endfor %}{% if not attempts or payment.routing_decision != attempts[-1].decision %}{{ route(payment.routing_decision) }}{% endif %}</details></section></div>
+{% endif %}</main>{% endblock %}

@@ -1,13 +1,16 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from payment.api.panel import router as panel_router
 from payment.api.payments import router as payments_router
 from payment.api.schemas import ErrorDetail, ErrorResponse
+from payment.api.stand import router as stand_router
 from payment.config import Settings, get_settings
 from payment.db.session import Database
 
@@ -29,7 +32,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
     app.include_router(payments_router)
+    app.mount(
+        "/panel/static",
+        StaticFiles(directory=Path(__file__).parent / "static"),
+        name="panel_static",
+    )
     app.include_router(panel_router)
+    app.include_router(stand_router)
 
     @app.exception_handler(Exception)
     async def internal_error(request: Request, exc: Exception) -> JSONResponse:

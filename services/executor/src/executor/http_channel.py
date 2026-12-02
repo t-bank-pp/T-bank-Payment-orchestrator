@@ -47,6 +47,8 @@ class HttpChannel(ABC):
         body: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
     ) -> ExecutionResult:
+        if method == "POST" and command.data.demo_behavior is not None:
+            headers = {**(headers or {}), "X-Demo-Behavior": command.data.demo_behavior}
         try:
             async with asyncio.timeout(self.timeout):
                 delays = iter((0.1, 0.2))

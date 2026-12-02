@@ -2,7 +2,7 @@ from sqlalchemy import ScalarResult, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from payment.db.models import Payment
+from payment.db.models import PanelSettingsRow, Payment
 
 
 async def insert_payment_if_new(
@@ -24,6 +24,9 @@ async def insert_payment_if_new(
             currency=currency,
             recipient=recipient,
             status="in_progress",
+            panel_settings=select(PanelSettingsRow.channels)
+            .where(PanelSettingsRow.id == 1)
+            .scalar_subquery(),
         )
         .on_conflict_do_nothing(index_elements=[Payment.idempotency_key])
         .returning(Payment)

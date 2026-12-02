@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     fixed_channel_id: Literal["A", "B", "C"] | None = None
     routing_strategy: Strategy = "cheapest"
     channels: dict[ChannelId, ChannelPolicy] = Field(default_factory=default_channels)
+    panel_channel_urls: dict[str, str] = Field(
+        default_factory=lambda: {
+            "A": "http://127.0.0.1:18080",
+            "B": "http://127.0.0.1:18081",
+            "C": "http://127.0.0.1:18082",
+        }
+    )
     recovery_interval: float = Field(default=30, gt=0, le=3600)
     recovery_poll_interval: float = Field(default=1, gt=0, le=60)
     database_connect_timeout: float = Field(default=3, gt=0, le=30)
