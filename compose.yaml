@@ -189,6 +189,8 @@ services:
     stop_grace_period: 20s
 
   postgres:
+    # Prefer the synchronous checkout path when background workers saturate the host.
+    cpu_shares: 4096
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: payment
@@ -259,6 +261,8 @@ services:
     restart: "no"
 
   payment:
+    # Prefer the synchronous checkout path when background workers saturate the host.
+    cpu_shares: 4096
     build:
       context: .
       dockerfile: services/payment/Dockerfile
