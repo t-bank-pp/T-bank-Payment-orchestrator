@@ -80,7 +80,7 @@ def stop_process(process):
 async def test_process_crash_after_debit_recovers_and_replays(executor_database, tmp_path):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     db, cmd = executor_database, command()
     path = tmp_path / "channel.sqlite3"
     ctx = multiprocessing.get_context("spawn")

@@ -20,7 +20,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.kafka]
 async def test_real_kafka_restart_between_database_commit_and_offset_commit(migrated_database):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS for real Kafka checks")
+        pytest.fail("Kafka infrastructure fixture was not started")
     db = migrated_database
     async with db.sessions() as session:
         payment_id = await create_payment(

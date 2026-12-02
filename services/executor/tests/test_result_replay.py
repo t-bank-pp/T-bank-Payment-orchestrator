@@ -32,7 +32,7 @@ async def test_lost_result_recovered_through_kafka_without_second_channel_call(
 ):
     bootstrap = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not bootstrap:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     executor, payment = executor_database, consumer_payment_database
     payment_settings = PaymentSettings(
         database_url=payment.engine.url.render_as_string(hide_password=False), _env_file=None

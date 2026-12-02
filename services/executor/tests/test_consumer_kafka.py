@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.kafka]
 def bootstrap():
     value = os.getenv("TEST_KAFKA_BOOTSTRAP_SERVERS")
     if not value:
-        pytest.skip("Set TEST_KAFKA_BOOTSTRAP_SERVERS")
+        pytest.fail("Kafka infrastructure fixture was not started")
     return value
 
 

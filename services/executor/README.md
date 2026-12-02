@@ -134,20 +134,17 @@ SIGINT/SIGTERM прекращает получение новых записей
 ## Проверки
 
 ```sh
-TEST_EXECUTOR_DATABASE_URL=postgresql+asyncpg://executor:executor@127.0.0.1:55433/postgres \
-  pytest -q services/executor/tests
+python -m pytest -q services/executor/tests
 ```
 
-Тесты создают и удаляют только собственные базы `tbpo15_test_<uuid>`. Нужна
-роль с правом CREATE DATABASE. Без переменной интеграционные тесты пропускаются.
-Проверяются дубли, конфликтующие ID, параллельные доставки, откат, миграции,
-ограничения и readiness. Kafka-проверки при TEST_KAFKA_BOOTSTRAP_SERVERS проверяют
-POST → outbox → Kafka → executor, перезапуск после потери commit offset и
-некорректную запись перед корректной в одной партиции. Используются отдельные
-группы; топик не удаляется. Обычные worker/consumer на время тестов остановлены.
-Для полного pytest задаются также TEST_DATABASE_URL
-и TEST_KAFKA_BOOTSTRAP_SERVERS из корневого README. CI использует отдельный
-PostgreSQL executor и выполняет миграции, alembic check и все тесты.
+Достаточно Docker и установленных dev-зависимостей: общая фикстура Testcontainers
+создаёт отдельные PostgreSQL и Kafka, применяет миграции и готовит топики.
+Тесты создают и удаляют собственные базы с UUID. Проверяются дубли, конфликтующие
+ID, параллельные доставки, откат, миграции, ограничения, readiness и поток
+POST → outbox → Kafka → executor, включая потерю commit offset и poison records.
+Ручные адреса не нужны; недоступный Docker вызывает ошибку. Модульные проверки
+можно запустить без Docker с `-m "not integration and not kafka"`.
+Локальный прогон и CI используют одни фикстуры; подробности — в корневом TESTING.md.
 
 ## Результат вызова канала
 
