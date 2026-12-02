@@ -11,6 +11,7 @@
 - [Сравнение cheapest/weighted, seed 20261201](docs/routing-comparison.md) · [данные и снимки решений](docs/routing-comparison.json)
 - [Подтверждённые результаты и порядок итоговой приёмки](docs/VERIFICATION.md)
 - [Проверки, группы и отчёты CI](TESTING.md)
+- [Зависимости, HTTPX2 и плановое обновление](docs/DEPENDENCIES.md)
 - [Executor: исполнение и lease](services/executor/EXECUTION.md) · [сверка и callbacks](services/executor/RESULTS.md) · [каналы A/B/C](services/executor/CHANNELS.md)
 - [Панель платежей на локальном стенде](http://127.0.0.1:8000/panel/payments) — фильтр по статусу, попытки и причины выбора маршрута.
 

@@ -2,7 +2,7 @@ import asyncio
 import os
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from contracts import ATTEMPT_COMMANDS, ATTEMPT_EVENTS
@@ -103,14 +103,14 @@ async def test_post_kafka_channel_refinement_and_get(
         await producer.start()
         async with app.router.lifespan_context(app), callbacks.router.lifespan_context(callbacks):
             async with (
-                httpx.AsyncClient(
-                    base_url="http://payment", transport=httpx.ASGITransport(app=app)
+                httpx2.AsyncClient(
+                    base_url="http://payment", transport=httpx2.ASGITransport(app=app)
                 ) as api,
-                httpx.AsyncClient(
-                    base_url="http://demo", transport=httpx.ASGITransport(app=demo)
+                httpx2.AsyncClient(
+                    base_url="http://demo", transport=httpx2.ASGITransport(app=demo)
                 ) as provider,
-                httpx.AsyncClient(
-                    base_url="http://executor", transport=httpx.ASGITransport(app=callbacks)
+                httpx2.AsyncClient(
+                    base_url="http://executor", transport=httpx2.ASGITransport(app=callbacks)
                 ) as callback_client,
             ):
                 created = await api.post(

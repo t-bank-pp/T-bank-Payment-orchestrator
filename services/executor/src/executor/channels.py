@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Protocol
 
-import httpx
+import httpx2
 from contracts import ExecuteAttempt
 
 from executor.channel_a import ChannelA
@@ -40,7 +40,7 @@ async def channel_clients(
         ):
             clients.append(
                 await stack.enter_async_context(
-                    httpx.AsyncClient(base_url=str(url), follow_redirects=False, trust_env=False)
+                    httpx2.AsyncClient(base_url=str(url), follow_redirects=False, trust_env=False)
                 )
             )
         yield {
