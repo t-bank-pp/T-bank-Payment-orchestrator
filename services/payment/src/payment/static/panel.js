@@ -1,130 +1,167 @@
-const statuses = {routing:"Выбор канала",in_progress:"В обработке",pending:"Ожидает",succeeded:"Успешно",failed:"Отказ",needs_review:"Требует сверки",unknown:"Исход неизвестен"};
-async function json(url, method="GET", data, headers={}) {
-    const response = await fetch(url, {method, headers: {"Content-Type":"application/json", ...headers},
-        body: data === undefined ? undefined : JSON.stringify(data), cache:"no-store"});
-    if (!response.ok) throw Error("Запрос не выполнен (HTTP " + response.status + ")");
+const byId = id => document.getElementById(id);
+const rub = minor => (minor / 100).toLocaleString("ru-RU", {maximumFractionDigits: 2}) + " ₽";
+const statusLabel = {routing:"Выбор канала", in_progress:"В обработке", pending:"Ожидает", succeeded:"Успешно", failed:"Отказ", needs_review:"На сверке"};
+const behaviors = {approve:"Подтверждает оплату", reject:"Отказ до списания", delay:"Задерживает подтверждение"};
+async function api(url, method="GET", data, headers={}) {
+    const response = await fetch(url, {method, cache:"no-store", headers:{"Content-Type":"application/json", ...headers}, body:JSON.stringify(data)});
+    if (!response.ok) throw Error("Ошибка запроса · HTTP " + response.status);
     return response.json();
 }
-
-const settingsForm = document.querySelector("#settings-form");
-if (settingsForm) {
-    const fields = [...settingsForm.querySelectorAll("fieldset")];
-    const message = document.querySelector("#settings-message");
-    json("/panel/api/settings").then(config => {
-        for (const field of fields) {
-            const row = config[field.dataset.channel];
-            field.elements.fee_minor.value = row.fee_minor;
-            field.elements.percent.value = row.fee_bps / 100;
-            field.elements.behavior.value = row.behavior;
-            field.disabled = false;
+function element(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+}
+const ledgerFor = id => api("/panel/api/payments/" + id + "/ledger");
+function totals(entries) {
+    if (entries.some(e => e.charged_amount_minor === null)) return {count:"—", sum:"—"};
+    return {count:entries.filter(e => e.charged_amount_minor > 0).length,
+        sum:rub(entries.reduce((n,e) => n + e.charged_amount_minor, 0))};
+}
+function outcome(a, entries) {
+    if (a.reason_code === "CHANNEL_NOT_ACCEPTED") return "Канал отказал до списания.";
+    if (a.outcome === "succeeded") return "Канал подтвердил списание.";
+    if (entries.some(e => e.attempt_id === a.attempt_id && e.charged_amount_minor > 0))
+        return "Имитатор списал деньги, но подтверждение задержалось. Платёж ожидает сверки.";
+    return a.reason_code || "Ожидается ответ канала.";
+}
+async function controls() {
+    const dialog = byId("editor");
+    let settings = await api("/panel/api/settings"), editing;
+    function render() {
+        byId("channels").replaceChildren();
+        for (const [id, config] of Object.entries(settings)) {
+            const row = element("div","row","");
+            const info = element("div","info","");
+            const percent = config.fee_bps ? " + " + config.fee_bps/100 + "%" : "";
+            info.append(element("strong","",behaviors[config.behavior]),element("small","","Комиссия " + rub(config.fee_minor) + percent));
+            const button = element("button","","Настроить");
+            button.setAttribute("aria-label","Настроить канал " + id);
+            button.onclick = () => {
+                editing = id;
+                byId("edtitle").textContent = "Канал " + id;
+                byId("mode").value = config.behavior;
+                byId("fee").value = config.fee_minor/100;
+                byId("settings-error").textContent = "";
+                dialog.showModal();
+            };
+            row.append(element("span","letter",id),info,button);
+            byId("channels").append(row);
         }
-        settingsForm.querySelector("button").disabled = false;
-    }).catch(error => message.textContent = error.message);
-    settingsForm.onsubmit = async event => {
+    }
+    render();
+    byId("cancel").onclick = () => dialog.close();
+    byId("editform").onsubmit = async event => {
         event.preventDefault();
-        const config = {};
-        for (const field of fields) {
-            config[field.dataset.channel] = {fee_minor: Number(field.elements.fee_minor.value),
-                fee_bps: Math.round(Number(field.elements.percent.value)*100), behavior:field.elements.behavior.value};
-        }
-        const button = settingsForm.querySelector("button");
+        const next = {...settings,[editing]:{behavior:byId("mode").value, fee_minor:Math.round(byId("fee").valueAsNumber*100),fee_bps:0}};
+        const button = event.submitter;
         button.disabled = true;
-        try {await json("/panel/api/settings","PUT",config); message.textContent = "Сохранено для новых платежей.";}
-        catch (error) {message.textContent = error.message;}
+        try {
+            settings = await api("/panel/api/settings","PUT",next);
+            render();
+            dialog.close();
+        } catch (error) {byId("settings-error").textContent = error.message;}
         finally {button.disabled = false;}
     };
-
-    let selected = null, generation = 0, timer;
-    const status = document.querySelector("#journey-status");
-    const attempts = document.querySelector("#journey-attempts");
-    const repeat = document.querySelector("#repeat");
-    const link = document.querySelector("#selected-payment");
-
-    async function refreshHistory() {
-        const response = await fetch(location.href, {cache:"no-store"});
-        if (!response.ok) throw Error("Не удалось обновить историю");
-        const parsed = new DOMParser().parseFromString(await response.text(),"text/html");
-        const history = parsed.querySelector("#history");
-        if (history) document.querySelector("#history").replaceWith(history);
+}
+async function dashboard() {
+    const body = byId("history"), repeat = byId("repeat"), card = byId("open-card");
+    let selected, timer, version = 0;
+    repeat.disabled = true;
+    card.hidden = true;
+    byId("title").textContent = "Путь платежа";
+    byId("out").textContent = "Проведите первый платёж.";
+    function renderRow(row, entries) {
+        row.querySelector("[data-route]").textContent = entries.map(e=>e.channel_id).join(" → ") || "—";
+        row.querySelector("[data-count]").textContent = totals(entries).count;
     }
-    function watch(id) {
-        clearTimeout(timer);
-        const current = ++generation;
+    async function watch(id, repeated=false) {
         selected = id;
-        link.href = "/panel/payments/" + id;
-        link.textContent = "Карточка платежа " + id;
-        link.hidden = false;
-        repeat.disabled = false;
-        attempts.replaceChildren();
-        status.textContent = "Получаем состояние…";
-        let lastState = "";
-        async function poll() {
+        clearTimeout(timer);
+        const generation = ++version;
+        let previous;
+        async function update() {
             try {
-                const p = await json("/payments/" + id);
-                if (current !== generation) return;
-                status.textContent = statuses[p.status] || p.status;
-                for (const [index, a] of p.attempts.entries()) {
-                    const li = attempts.children[index] || document.createElement("li");
-                    li.textContent = "Попытка " + a.number + " · Канал " + a.channel_id + " · " +
-                        (statuses[a.outcome] || "Ожидается ответ") + (a.reason_code ? " · " + a.reason_code : "");
-                    if (!li.parentNode) attempts.append(li);
+                const [p,entries] = await Promise.all([api("/payments/"+id),ledgerFor(id)]);
+                if (version !== generation) return;
+                const row = body.querySelector('[data-id="'+id+'"]');
+                renderRow(row,entries);
+                row.querySelector("[data-state]").textContent = statusLabel[p.status];
+                card.href = "/panel/payments/"+id;
+                card.hidden = false;
+                repeat.disabled = false;
+                byId("title").textContent = "Путь платежа №"+id.slice(0,8)+" · "+rub(p.amount_minor);
+                byId("kind").textContent = "Симуляция";
+                const steps = p.attempts.map(a=>[a.channel_id,outcome(a,entries)]);
+                const signature = JSON.stringify(steps);
+                if (signature !== previous) {
+                    previous = signature;
+                    byId("route").replaceChildren();
+                    steps.forEach(([channel,message],index) => {
+                        if (index) byId("route").append(element("span","arr","→"));
+                        const step = element("div","step","");
+                        step.style.setProperty("--delay",index*220+"ms");
+                        step.append(element("strong","","Канал "+channel),element("small","",message));
+                        byId("route").append(step);
+                    });
                 }
-                if (lastState !== p.status) {await refreshHistory(); lastState=p.status;}
-                if (current === generation && !["succeeded","failed"].includes(p.status))
-                    timer = setTimeout(poll, p.status === "needs_review" ? 3000 : 900);
+                const {count,sum} = totals(entries);
+                byId("out").textContent = (repeated ? "Повтор: сохранён тот же ID. " : "") + statusLabel[p.status]+" · Списаний в журнале имитатора: "+count+" · "+sum;
+                if (["failed","succeeded"].includes(p.status) && count !== "—") return;
             } catch (error) {
-                if (current === generation) {status.textContent=error.message; timer=setTimeout(poll,3000);}
+                if (version !== generation) return;
+                byId("out").textContent = error.message;
             }
+            timer = setTimeout(update,1800);
         }
-        poll();
+        await update();
     }
-    document.addEventListener("click", event => {
-        const button = event.target.closest("[data-watch]");
-        if (button) watch(button.dataset.watch);
-    });
+    const rows = Array.from(body.querySelectorAll("[data-id]"));
+    const requested = new URLSearchParams(location.search).get("selected");
+    const active = rows.find(row => row.dataset.id === requested) || rows[0];
+    if (active) watch(active.dataset.id);
     repeat.onclick = async () => {
         const id = selected;
         repeat.disabled = true;
         try {
-            const replay = await json("/panel/api/payments/"+id+"/repeat", "POST");
-            if (selected === id) watch(replay.payment_id);
-        } catch (error) {status.textContent=error.message;}
-        finally {repeat.disabled=false;}
+            const replay = await api("/panel/api/payments/"+id+"/repeat","POST");
+            if (selected === id) await watch(replay.payment_id,true);
+        } catch (error) {byId("out").textContent = error.message;}
+        finally {repeat.disabled = false;}
     };
-    const form = document.querySelector("#payment-form");
-    form.onsubmit = async event => {
+    for (const row of rows.filter(row => row !== active)) {
+        try {renderRow(row,await ledgerFor(row.dataset.id));} catch {row.querySelector("[data-count]").textContent = "—";}
+    }
+}
+if (byId("dashboard")) {
+    byId("pay").onsubmit = async event => {
         event.preventDefault();
-        const button = form.querySelector("button");
+        const button = event.submitter;
         button.disabled = true;
         try {
-            const p = await json("/payments", "POST", {amount_minor:Math.round(Number(form.elements.amount.value)*100),
-                currency:"RUB", recipient:form.elements.recipient.value}, {"Idempotency-Key":crypto.randomUUID()});
-            watch(p.payment_id);
-        } catch (error) {status.textContent=error.message;}
-        finally {button.disabled=false;}
+            const payment = await api("/payments","POST",{amount_minor:Math.round(byId("amount").valueAsNumber*100),currency:"RUB",recipient:"demo-success"},{"Idempotency-Key":crypto.randomUUID()});
+            location.assign("/panel/payments?selected="+payment.payment_id);
+        } catch (error) {byId("out").textContent = error.message; button.disabled=false;}
     };
+    controls().catch(error => byId("channels").textContent = error.message);
+    dashboard().catch(error => byId("out").textContent = error.message);
 }
-const ledger = document.querySelector("[data-ledger]");
+const ledger = byId("ledger");
 if (ledger) {
-    const id = ledger.dataset.ledger;
-    json("/panel/api/payments/"+id+"/ledger").then(entries => {
-        ledger.replaceChildren();
-        if (!entries.length) ledger.textContent="Попыток пока нет.";
-        for (const entry of entries) {
-            const line = document.createElement("p");
-            const amount = entry.charged_amount_minor;
-            line.textContent = "Канал "+entry.channel_id+" · "+ (amount === null ? "Журнал недоступен" :
-                (amount === 0 ? "Списаний нет" : "Списано "+(amount/100).toLocaleString("ru-RU",{minimumFractionDigits:2})+" ₽"));
-            ledger.append(line);
-        }
-    }).catch(error => ledger.textContent=error.message);
-    if (ledger.dataset.live === "true") setTimeout(async function update() {
+    async function refresh() {
         try {
-            const current=await json("/payments/"+id);
-            if(current.status!==ledger.dataset.status || JSON.stringify(current.attempts.map(a=>a.outcome))!==JSON.stringify(JSON.parse(ledger.dataset.outcomes))) {
-                location.reload(); return;
+            const entries = await ledgerFor(ledger.dataset.id);
+            byId("debit").textContent = totals(entries).sum;
+            ledger.textContent = entries.map(e => "Канал "+e.channel_id+" · "+(e.charged_amount_minor === null ? "Журнал недоступен" : rub(e.charged_amount_minor))).join(" / ") || "Записей о списании нет.";
+            if (["failed","succeeded"].includes(ledger.dataset.status) && totals(entries).count !== "—") return;
+            const payment = await api("/payments/"+ledger.dataset.id);
+            if (payment.status !== ledger.dataset.status || JSON.stringify(payment.attempts.map(a=>a.outcome)) !== JSON.stringify(JSON.parse(ledger.dataset.outcomes))) {
+                location.reload();
+                return;
             }
-        } catch {}
-        setTimeout(update,2500);
-    },1500);
+        } catch (error) {ledger.textContent = error.message;}
+        setTimeout(refresh,2000);
+    }
+    refresh();
 }

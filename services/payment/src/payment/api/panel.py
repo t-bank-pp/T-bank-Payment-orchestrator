@@ -85,6 +85,11 @@ async def panel_payments(
         name="payments.html",
         context={
             "payments": rows[:PAGE_SIZE],
+            "rule": "Фиксированный канал"
+            if request.app.state.settings.fixed_channel_id
+            else {"cheapest": "По комиссии", "weighted": "По взвешенной оценке"}[
+                request.app.state.settings.routing_strategy
+            ],
             "status": status,
             "page": page,
             "has_next": len(rows) > PAGE_SIZE,

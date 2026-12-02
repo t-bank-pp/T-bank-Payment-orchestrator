@@ -31,7 +31,7 @@ dev = [
 where = ["services/payment/src"]
 
 [tool.setuptools.package-data]
-payment = ["templates/*.html", "static/*.js"]
+payment = ["templates/*.html", "static/*.js", "static/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["services/payment/tests", "services/executor/tests", "libs/contracts/tests"]
