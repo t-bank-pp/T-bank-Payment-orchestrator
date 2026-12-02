@@ -4,7 +4,7 @@ import signal
 import time
 from pathlib import Path
 
-import httpx
+import httpx2
 from pydantic import AnyHttpUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -25,7 +25,7 @@ class CallbackDeliverySettings(BaseSettings):
 
 
 async def deliver_next(
-    store: DemoStore, client: httpx.AsyncClient, settings: CallbackDeliverySettings
+    store: DemoStore, client: httpx2.AsyncClient, settings: CallbackDeliverySettings
 ) -> bool:
     pending = await asyncio.to_thread(store.pending_callback)
     if pending is None:
@@ -48,7 +48,7 @@ async def deliver_next(
                 },
             )
             accepted = response.status_code == 200
-    except (TimeoutError, httpx.RequestError):
+    except (TimeoutError, httpx2.RequestError):
         logger.warning("Demo callback delivery uncertain: attempt_id=%s", attempt_id)
     if accepted:
         await asyncio.to_thread(store.mark_callback_delivered, attempt_id)
@@ -65,7 +65,7 @@ async def main() -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)
     try:
-        async with httpx.AsyncClient(follow_redirects=False, trust_env=False) as client:
+        async with httpx2.AsyncClient(follow_redirects=False, trust_env=False) as client:
             while not stop.is_set():
                 try:
                     worked = await deliver_next(store, client, settings)

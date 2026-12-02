@@ -6,7 +6,7 @@ import time
 from datetime import UTC, datetime
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from executor.callbacks import sign_callback
 from executor.channel_a import ExecutionResult
@@ -35,8 +35,8 @@ async def callback_client(executor_database):
     )
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            base_url="http://executor", transport=httpx.ASGITransport(app=app)
+        httpx2.AsyncClient(
+            base_url="http://executor", transport=httpx2.ASGITransport(app=app)
         ) as client,
     ):
         yield client

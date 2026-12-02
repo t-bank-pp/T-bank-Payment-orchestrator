@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Literal
 
-import httpx
+import httpx2
 from contracts import ExecuteAttempt
 from pydantic import ValidationError
 
@@ -34,7 +34,7 @@ def connection_refused(exc: BaseException) -> bool:
 
 
 class HttpChannel(ABC):
-    def __init__(self, client: httpx.AsyncClient, timeout: float, max_concurrent: int = 4):
+    def __init__(self, client: httpx2.AsyncClient, timeout: float, max_concurrent: int = 4):
         self.client, self.timeout = client, timeout
         self.slots = asyncio.Semaphore(max_concurrent)
 
@@ -56,7 +56,7 @@ class HttpChannel(ABC):
                             response = await self.client.request(
                                 method, path, json=body, headers=headers, timeout=self.timeout
                             )
-                    except httpx.ConnectError as exc:
+                    except httpx2.ConnectError as exc:
                         if method != "POST" or not connection_refused(exc):
                             raise
                         reason = "CHANNEL_CONNECTION_REFUSED"
@@ -72,12 +72,14 @@ class HttpChannel(ABC):
                     if delay is None:
                         return ExecutionResult("failed", reason, fallback_allowed=True)
                     await asyncio.sleep(delay + random.uniform(0, 0.05))
-        except (TimeoutError, httpx.TimeoutException):
+        except (TimeoutError, httpx2.TimeoutException):
             return ExecutionResult("unknown", "CHANNEL_TIMEOUT")
-        except httpx.RequestError:
+        except httpx2.RequestError:
             return ExecutionResult("unknown", "CHANNEL_UNAVAILABLE")
         except ValidationError:
             return ExecutionResult("unknown", "CHANNEL_RESPONSE_INVALID")
 
     @abstractmethod
-    def _read_reply(self, command: ExecuteAttempt, response: httpx.Response) -> ExecutionResult: ...
+    def _read_reply(
+        self, command: ExecuteAttempt, response: httpx2.Response
+    ) -> ExecutionResult: ...

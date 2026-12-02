@@ -8,7 +8,7 @@ import asyncio
 import os
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from contracts import ATTEMPT_COMMANDS, ATTEMPT_EVENTS
@@ -61,7 +61,7 @@ async def test_real_kafka_routing_with_executor_headers(
 
     async def unavailable(request):
         calls.append(request.content)
-        return httpx.Response(503, headers={"X-Operation-Accepted": "false"})
+        return httpx2.Response(503, headers={"X-Operation-Accepted": "false"})
 
     try:
         for topic in (ATTEMPT_COMMANDS, ATTEMPT_EVENTS):
@@ -76,17 +76,17 @@ async def test_real_kafka_routing_with_executor_headers(
             await consumer.seek_to_end()
         await producer.start()
         async with (
-            httpx.AsyncClient(
+            httpx2.AsyncClient(
                 base_url="http://a",
-                transport=httpx.ASGITransport(
+                transport=httpx2.ASGITransport(
                     app=create_app(DemoSettings(database=a_path, delay_seconds=1))
                 )
                 if timeout
-                else httpx.MockTransport(unavailable),
+                else httpx2.MockTransport(unavailable),
             ) as a_client,
-            httpx.AsyncClient(
+            httpx2.AsyncClient(
                 base_url="http://b",
-                transport=httpx.ASGITransport(app=create_b_app(ChannelBSettings(database=b_path))),
+                transport=httpx2.ASGITransport(app=create_b_app(ChannelBSettings(database=b_path))),
             ) as b_client,
         ):
             adapters = {"A": ChannelA(a_client, 0.05 if timeout else 2), "B": ChannelB(b_client, 2)}

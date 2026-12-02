@@ -2,7 +2,7 @@ import asyncio
 import sqlite3
 from contextlib import closing
 
-import httpx
+import httpx2
 import pytest
 from executor.channel_a import ChannelA
 from executor.demo_channel import DemoSettings, create_app
@@ -32,8 +32,8 @@ async def test_provider_deduplicates_concurrent_requests_and_survives_restart(tm
     config = DemoSettings(database=tmp_path / "channel.sqlite3")
     cmd = command()
     headers = {"Idempotency-Key": str(cmd.attempt_id)}
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=create_app(config))
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.ASGITransport(app=create_app(config))
     ) as client:
         responses = await asyncio.gather(
             *[client.post("/attempts", json=body(cmd), headers=headers) for _ in range(10)]
@@ -43,9 +43,9 @@ async def test_provider_deduplicates_concurrent_requests_and_survives_restart(tm
         assert ledger(config.database) == (1, cmd.data.amount_minor)
         changed = {**body(cmd), "amount_minor": cmd.data.amount_minor + 1}
         assert (await client.post("/attempts", json=changed, headers=headers)).status_code == 409
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         base_url="http://demo",
-        transport=httpx.ASGITransport(
+        transport=httpx2.ASGITransport(
             app=create_app(config.model_copy(update={"accept_new_operations": False}))
         ),
     ) as client:
@@ -66,8 +66,8 @@ async def test_demo_decline_does_not_charge_and_invalid_key_does_not_write(tmp_p
     config = DemoSettings(database=tmp_path / "channel.sqlite3")
     cmd = command()
     payload = {**body(cmd), "recipient": "demo-decline"}
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=create_app(config))
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.ASGITransport(app=create_app(config))
     ) as client:
         assert (await client.post("/attempts", json=payload)).status_code == 422
         assert (
@@ -97,8 +97,8 @@ async def test_executor_with_durable_demo_channel(
     cmd = cmd.model_copy(update={"data": cmd.data.model_copy(update={"recipient": recipient})})
     await accept(db, cmd)
     config = DemoSettings(database=tmp_path / "channel.sqlite3", delay_seconds=1)
-    async with httpx.AsyncClient(
-        base_url="http://demo", transport=httpx.ASGITransport(app=create_app(config))
+    async with httpx2.AsyncClient(
+        base_url="http://demo", transport=httpx2.ASGITransport(app=create_app(config))
     ) as client:
         adapter = ChannelA(client, 0.5 if recipient == "demo-timeout" else 2)
         assert await execute_next(db, adapter, settings())

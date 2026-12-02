@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 import pytest
 from executor.config import Settings
 from executor.main import create_app
@@ -17,8 +17,8 @@ async def test_invalid_callback_timestamp_is_401_without_database(timestamp):
     )
     app = create_app(settings)
     app.state.settings = settings
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app, raise_app_exceptions=False),
         base_url="http://executor",
     ) as client:
         response = await client.post(
