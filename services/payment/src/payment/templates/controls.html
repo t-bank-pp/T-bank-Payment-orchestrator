@@ -1,0 +1,26 @@
+<section class="card">
+<h2>Настройки каналов</h2>
+<form id="settings-form">
+<div class="controls">
+{% for id in ['A','B','C'] %}
+<fieldset data-channel="{{ id }}" disabled><legend>Канал {{ id }}</legend>
+<label>Фиксированная комиссия, коп.<input type="number" name="fee_minor" min="0" max="1000000" required></label>
+<label>Процент комиссии, %<input type="number" name="percent" min="0" max="100" step=".01" required></label>
+<label>Поведение<select name="behavior">
+<option value="approve">Подтвердить оплату</option><option value="reject">Отказать до списания</option><option value="delay">Списать и задержать подтверждение</option>
+</select></label></fieldset>
+{% endfor %}</div>
+<button type="submit" disabled>Сохранить настройки</button> <output id="settings-message"></output>
+</form></section>
+<section class="card"><h2>Новый платёж</h2>
+<form id="payment-form" class="form-row">
+<label>Сумма, ₽<input name="amount" type="number" min=".01" step=".01" max="90071992547409" required value="1250.00"></label>
+<label>Получатель<input name="recipient" required maxlength="255" value="demo-success"></label>
+<button class="primary">Провести платёж</button>
+</form>
+</section>
+<section class="card" id="journey"><h2>Путь платежа</h2>
+<a id="selected-payment" hidden></a><p id="journey-status" role="status">Выберите платёж из истории или проведите новый.</p>
+<ol id="journey-attempts"></ol>
+<button id="repeat" disabled>Повторить запрос</button>
+</section>

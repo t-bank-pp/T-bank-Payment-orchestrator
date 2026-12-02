@@ -9,6 +9,9 @@ from contracts.envelope import Envelope
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+DemoBehavior = Literal["approve", "reject", "delay"]
+
+
 class ExecuteAttemptData(BaseModel):
     model_config = ConfigDict(strict=True, frozen=True, extra="forbid")
 
@@ -16,6 +19,7 @@ class ExecuteAttemptData(BaseModel):
     amount_minor: Annotated[StrictInt, Field(gt=0)]
     currency: Literal["RUB"]
     recipient: NonBlankStr
+    demo_behavior: DemoBehavior | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ExecuteAttempt(Envelope):

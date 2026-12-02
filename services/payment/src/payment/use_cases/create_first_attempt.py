@@ -53,6 +53,9 @@ async def create_attempt(
                 "amount_minor": payment.amount_minor,
                 "currency": payment.currency,
                 "recipient": payment.recipient,
+                "demo_behavior": payment.panel_settings[channel_id]["behavior"]
+                if payment.panel_settings
+                else None,
             }
         ),
     )

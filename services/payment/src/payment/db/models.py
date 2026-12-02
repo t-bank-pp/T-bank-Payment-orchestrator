@@ -23,6 +23,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 from payment.db.base import Base
 
 
+class PanelSettingsRow(Base):
+    __tablename__ = "panel_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    channels: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
 class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
@@ -41,6 +47,7 @@ class Payment(Base):
         ),
     )
 
+    panel_settings: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     routing_decision: Mapped[dict[str, Any]] = mapped_column(
         JSONB, server_default=text("'{}'::jsonb")
     )

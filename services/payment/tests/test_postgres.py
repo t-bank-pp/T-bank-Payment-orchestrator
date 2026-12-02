@@ -28,6 +28,7 @@ async def test_migration_roundtrip_and_model_consistency(empty_database):
                 "payment_rejections",
                 "alembic_version",
                 "channel_health",
+                "panel_settings",
             }
             columns = await conn.run_sync(lambda c: inspect(c).get_columns("payments"))
             by_name = {c["name"]: c for c in columns}

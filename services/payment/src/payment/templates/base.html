@@ -12,5 +12,10 @@ nav a[aria-current]{background:#164d45;color:white}.card{padding:clamp(14px,3vw,
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:11px 10px;border-bottom:1px solid #dee4e2;vertical-align:top}th{font-size:.85rem;color:#435954}
 .badge{display:inline-block;border-radius:6px;padding:2px 9px;background:#e8edee;white-space:nowrap}.succeeded{background:#d3efe0;color:#135731}.failed,.needs_review,.unknown{background:#fff0d4;color:#703f06}
 code{font-size:.9em;overflow-wrap:anywhere}p{overflow-wrap:anywhere}summary{cursor:pointer;color:#08695d}
-</style></head><body><header><div>Payment Orchestrator</div></header>
+
+.controls,.form-row{display:flex;gap:16px;flex-wrap:wrap}.controls fieldset{min-width:0;flex:1 1 200px;background:#25282c;color:white;border:0;border-radius:10px;padding:18px}.controls legend{background:#25282c;border-radius:6px;padding:0 8px}
+label{display:grid;gap:4px;margin:.5rem 0}input,select,button{font:inherit;padding:7px 10px;border:1px solid #aab1b3;border-radius:6px}
+button{cursor:pointer}.primary{background:#ffdd2d;border:0;align-self:end;font-weight:650}.form-row{align-items:end}
+#settings-form>button{margin-top:12px}#journey li{animation:appear .3s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}}@media(prefers-reduced-motion:reduce){ #journey li{animation:none}}
+</style><script defer src="{{ url_for('panel_static', path='panel.js') }}"></script></head><body><header><div>Payment Orchestrator</div></header>
 <main>{% block content %}{% endblock %}</main></body></html>

@@ -22,7 +22,7 @@ class ChannelA(HttpChannel):
 
     async def execute(self, command: ExecuteAttempt) -> ExecutionResult:
         body = {
-            **command.data.model_dump(mode="json"),
+            **command.data.model_dump(mode="json", exclude={"demo_behavior"}),
             "payment_id": str(command.payment_id),
             "attempt_id": str(command.attempt_id),
         }

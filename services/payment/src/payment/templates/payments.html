@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Платежи</h1>
+<h1>Платёжный стенд</h1>
+{% include "controls.html" %}
+<div id="history"><h2>История платежей</h2>
 <nav aria-label="Фильтр по статусу">
 <a href="{{ url_for('panel_payments') }}"{% if not status %} aria-current="page"{% endif %}>Все</a>
 {% for key, label in statuses.items() %}
@@ -9,7 +11,7 @@
 <section class="card scroll">
 {% if payments %}<table><thead><tr><th>Платёж</th><th>Получатель</th><th>Сумма</th><th>Статус</th><th>Создан (UTC)</th></tr></thead><tbody>
 {% for p in payments %}<tr>
-<td><a href="{{ url_for('panel_payment', payment_id=p.id) }}"><code>{{ p.id }}</code></a></td>
+<td><a href="{{ url_for('panel_payment', payment_id=p.id) }}"><code>{{ p.id }}</code></a> <button type="button" data-watch="{{ p.id }}">Показать путь</button></td>
 <td>{{ p.recipient }}</td><td>{{ p.amount_minor|money }} {{ p.currency }}</td>
 <td><span class="badge {{ p.status }}">{{ statuses[p.status] }}</span></td><td>{{ p.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
 </tr>{% endfor %}</tbody></table>
@@ -18,4 +20,4 @@
 {% if page > 1 %}<a href="{{ request.url.include_query_params(page=page-1) }}">Предыдущая</a>{% endif %}
 {% if has_next %}<a href="{{ request.url.include_query_params(page=page+1) }}">Следующая</a>{% endif %}
 </nav>{% endif %}
-{% endblock %}
+</div>{% endblock %}

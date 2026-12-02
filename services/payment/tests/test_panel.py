@@ -72,3 +72,32 @@ async def test_panel_explains_weighted_route_and_no_eligible_channel(migrated_da
         assert second.status_code == 200
         assert "Нет доступного канала" in second.text and second.text.count("Отключён") == 3
         assert "Попыток пока нет" in second.text
+
+
+async def test_stand_settings_only_affect_new_payments(migrated_database):
+    db = migrated_database
+    async with api_client(config(db)) as client:
+        settings_url = "/panel/api/settings"
+        controls = (await client.get(settings_url)).json()
+        controls["A"].update(fee_minor=1, fee_bps=0, behavior="reject")
+        controls["B"].update(fee_minor=2, fee_bps=0)
+        assert (await client.put(settings_url, json=controls)).status_code == 200
+        payload = {"amount_minor": 10000, "currency": "RUB", "recipient": "stand-test"}
+        resp = await client.post("/payments", json=payload, headers={"Idempotency-Key": "original"})
+        pid = resp.json()["payment_id"]
+        first = (await commands(db, pid))[0]
+        assert (first.data.channel_id, first.data.demo_behavior) == ("A", "reject")
+
+        controls["A"].update(fee_minor=10, behavior="approve")
+        controls["B"].update(fee_minor=20, behavior="delay")
+        assert (await client.put(settings_url, json=controls)).status_code == 200
+        await store_record(db, result_record(first))
+        second = (await commands(db, pid))[1]
+        assert (second.data.channel_id, second.data.demo_behavior) == ("B", "approve")
+        replay = await client.post(f"/panel/api/payments/{pid}/repeat")
+        assert replay.status_code == 202 and replay.json()["payment_id"] == pid
+        saved = (await client.get(f"/payments/{pid}")).json()
+        assert saved["attempts"][1]["decision"]["candidates"]["B"]["cost_minor"] == 2
+        new = await client.post("/payments", json=payload, headers={"Idempotency-Key": "next"})
+        new_data = (await client.get("/payments/" + new.json()["payment_id"])).json()
+        assert new_data["attempts"][0]["decision"]["candidates"]["A"]["cost_minor"] == 10

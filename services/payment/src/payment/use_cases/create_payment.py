@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payment.config import Settings
+from payment.db.models import PanelSettingsRow
 from payment.db.payments import find_payment_by_key, insert_payment_if_new
 from payment.use_cases.create_first_attempt import create_first_attempt
 from payment.use_cases.route_payment import route_payment
@@ -54,7 +55,10 @@ async def create_payment(
                 raise IdempotencyConflict
             return existing.id
 
-        if channel_id is not None:
+        saved_settings = await session.get(PanelSettingsRow, 1)
+        if saved_settings is not None:
+            payment.panel_settings = saved_settings.channels
+        if channel_id is not None and saved_settings is None:
             await create_first_attempt(session, payment, channel_id=channel_id)
         else:
             await route_payment(
