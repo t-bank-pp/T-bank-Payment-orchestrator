@@ -31,3 +31,13 @@ button:disabled{opacity:.55;cursor:default}.auditline .letter{flex-shrink:0}deta
     transform: translateY(-70%) rotate(45deg);
     pointer-events: none;
 }
+
+.stats-link { color: #242628; font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+.channel-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.channel-stats dl { margin-bottom: 0; }
+.channel-stats dt { margin-top: 16px; color: #55585b; }
+.channel-stats dd { margin: 3px 0; font-size: 24px; font-weight: 650; }
+.channel-stats small { display: block; font-weight: 400; }
+.stats-notes { margin-top: 18px; }
+.stats-notes p { margin-top: 10px; max-width: 80ch; }
+@media(max-width:780px) { .channel-stats { grid-template-columns: 1fr; } }

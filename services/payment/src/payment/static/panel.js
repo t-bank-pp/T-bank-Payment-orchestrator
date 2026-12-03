@@ -139,12 +139,22 @@ if (byId("dashboard")) {
     byId("history-status").addEventListener("change", event => {
         location.assign(event.currentTarget.value);
     });
+    const strategy = byId("strategy");
+    if (strategy) {
+        const descriptions = {
+            cheapest: "Выбираем доступный канал с самой низкой комиссией для этой суммы.",
+            weighted: "Сравниваем комиссию (30%), задержку (20%) и риск отказа (50%) по статистике за последние 5 минут. Выбираем канал с наименьшей оценкой."
+        };
+        const describe = () => { byId("strategy-hint").textContent = descriptions[strategy.value]; };
+        strategy.addEventListener("change", describe);
+        describe();
+    }
     byId("pay").onsubmit = async event => {
         event.preventDefault();
         const button = event.submitter;
         button.disabled = true;
         try {
-            const payment = await api("/payments","POST",{amount_minor:Math.round(byId("amount").valueAsNumber*100),currency:"RUB",recipient:"demo-success"},{"Idempotency-Key":crypto.randomUUID()});
+            const payment = await api("/payments","POST",{amount_minor:Math.round(byId("amount").valueAsNumber*100),currency:"RUB",recipient:"demo-success", ...(strategy ? {routing_strategy:strategy.value} : {})},{"Idempotency-Key":crypto.randomUUID()});
             location.assign("/panel/payments?selected="+payment.payment_id);
         } catch (error) {byId("out").textContent = error.message; button.disabled=false;}
     };

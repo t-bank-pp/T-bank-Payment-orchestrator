@@ -11,6 +11,7 @@
 <li><strong>{{ statuses[payment.status] }}</strong>{% if payment.status=='needs_review' %}<p>Новая попытка заблокирована до выяснения результата.</p>{% endif %}</li></ol></section>
 <section class="box"><h2>Выбор канала</h2><p class="hint">Условия на момент создания платежа. Каналы упорядочены по комиссии.</p>
 {% set initial = attempts[0].decision if attempts else payment.routing_decision %}
+{% if initial and initial.strategy %}<p><strong>Правило маршрута · {{ labels.get(initial.strategy, initial.strategy) }}</strong></p>{% endif %}
 {% if initial and initial.candidates %}{% for channel,c in initial.candidates.items()|sort(attribute='1.cost_minor') %}
 <div class="auditline"><span class="letter">{{ channel }}</span><div>{{ {'approve':'Подтверждает оплату','delay':'Задерживает подтверждение','reject':'Отказ до списания'}.get((payment.panel_settings or {}).get(channel,{}).get('behavior'),'По настройкам канала') }}<small>{% set a=attempts|selectattr('channel_id','equalto',channel)|first %}{{ 'Попытка ' ~ a.number if a else 'Без попытки' }}</small></div><b>{{ c.cost_minor|money }} ₽</b></div>
 {% endfor %}{% endif %}

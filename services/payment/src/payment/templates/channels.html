@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Статистика каналов · Оркестратор{% endblock %}
+{% block content %}
+<main>
+<a class="back" href="{{ url_for('panel_payments') }}">← Платёжный стенд</a>
+<h1>Статистика каналов</h1>
+<p class="lead">Последние 5 минут · Срез на {{ now.strftime('%H:%M:%S') }} UTC · <a class="link" href="{{ url_for('channel_dashboard') }}">Обновить</a></p>
+<div class="channel-stats">
+{% for name, c in candidates.items() %}
+{% set m = metrics.get(name) %}
+<section class="box">
+<div class="bar"><h2>Канал {{ name }}</h2><span class="pill">Попыток: {{ c.sample_size }}</span></div>
+<p class="hint">Успешных попыток: {{ m.successes if m else 0 }} из {{ c.sample_size }}</p>
+<dl>
+<dt>Задержка p95</dt><dd>{{ c.p95_ms }} мс <small>{{ 'по замерам' if m and m.p95_ms is not none else 'из настроек' }}</small></dd>
+<dt>Риск неуспеха для маршрута</dt><dd>{{ '%.1f'|format(100 * (1 - c.scoring_success_rate))|replace('.', ',') }} % <small>{{ 'по наблюдениям' if c.sample_size >= 20 else 'стартовая оценка' }}</small></dd>
+</dl></section>
+{% endfor %}
+</div>
+<section class="box stats-notes"><h2>Откуда берутся числа</h2>
+<p>Каждая попытка с полученным результатом учитывается один раз. После сверки её исход уточняется. Окно отсчитывается от первого результата попытки.</p>
+<p><strong>Задержка p95.</strong> У 95 % измеренных попыток время ответа не превышало этого значения. Пока замеров нет, используется исходная задержка канала из настроек.</p>
+<p><strong>Риск неуспеха.</strong> До 20 наблюдений на канале применяется стартовая оценка 10 %. Затем риск равен доле попыток без подтверждённого успеха за последние 5 минут, включая пока неизвестные исходы.</p>
+<p>Взвешенное правило использует риск, задержку и комиссию. Правило «По комиссии» сравнивает стоимость доступных каналов.</p></section>
+</main>{% endblock %}

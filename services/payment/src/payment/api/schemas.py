@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from payment.routing import Strategy
+
 PaymentStatus = Literal["routing", "in_progress", "pending", "succeeded", "failed", "needs_review"]
 AttemptOutcome = Literal["succeeded", "failed", "unknown"]
 IdempotencyKey = Annotated[
@@ -13,6 +15,7 @@ IdempotencyKey = Annotated[
 class CreatePaymentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    routing_strategy: Strategy | None = None
     amount_minor: int = Field(strict=True, gt=0, le=9223372036854775807)
     currency: Literal["RUB"]
     recipient: Annotated[

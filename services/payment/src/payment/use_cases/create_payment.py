@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from payment.config import Settings
 from payment.db.payments import find_payment_by_key, insert_payment_if_new
+from payment.routing import Strategy
 from payment.use_cases.create_first_attempt import create_first_attempt
 from payment.use_cases.route_payment import route_payment
 
@@ -25,11 +26,19 @@ async def create_payment(
     recipient: str,
     channel_id: Literal["A", "B", "C"] | None = None,
     settings: Settings | None = None,
+    routing_strategy: Strategy | None = None,
     now: datetime | None = None,
 ) -> UUID:
     """Accept validated, normalized fields and commit the whole payment atomically."""
+    fields: dict[str, int | str] = {
+        "amount_minor": amount_minor,
+        "currency": currency,
+        "recipient": recipient,
+    }
+    if routing_strategy is not None:
+        fields["routing_strategy"] = routing_strategy
     canonical_body = json.dumps(
-        {"amount_minor": amount_minor, "currency": currency, "recipient": recipient},
+        fields,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
@@ -57,6 +66,8 @@ async def create_payment(
         if channel_id is not None:
             await create_first_attempt(session, payment, channel_id=channel_id)
         else:
+            if routing_strategy is not None:
+                payment.routing_decision = {"requested_strategy": routing_strategy}
             await route_payment(
                 session,
                 payment,
