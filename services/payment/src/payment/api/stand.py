@@ -72,7 +72,10 @@ async def repeat_payment(
             raise HTTPException(404, "Платёж не найден")
         key = item.idempotency_key
         body = CreatePaymentRequest(
-            amount_minor=item.amount_minor, currency="RUB", recipient=item.recipient
+            amount_minor=item.amount_minor,
+            currency="RUB",
+            recipient=item.recipient,
+            routing_strategy=(item.routing_decision or {}).get("requested_strategy"),
         )
     response = await post_payment(request, body, key, session)
     if not isinstance(response, CreatePaymentResponse):

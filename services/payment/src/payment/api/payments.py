@@ -63,6 +63,8 @@ async def post_payment(
 ) -> CreatePaymentResponse | JSONResponse:
     try:
         settings: Settings = request.app.state.settings
+        if settings.fixed_channel_id and body.routing_strategy:
+            return JSONResponse(status_code=422, content={"detail": "На стенде закреплён канал"})
         payment_id = await create_payment(
             session,
             idempotency_key=idempotency_key,
@@ -71,6 +73,7 @@ async def post_payment(
             recipient=body.recipient,
             channel_id=settings.fixed_channel_id,
             settings=settings,
+            routing_strategy=body.routing_strategy,
         )
     except IdempotencyConflict:
         error = ErrorResponse(

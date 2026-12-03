@@ -101,3 +101,33 @@ async def test_stand_settings_only_affect_new_payments(migrated_database):
         new = await client.post("/payments", json=payload, headers={"Idempotency-Key": "next"})
         new_data = (await client.get("/payments/" + new.json()["payment_id"])).json()
         assert new_data["attempts"][0]["decision"]["candidates"]["A"]["cost_minor"] == 10
+
+
+async def test_selected_strategy_survives_fallback_and_feeds_channel_dashboard(migrated_database):
+    db = migrated_database
+    async with api_client(config(db)) as client:
+        url = "/panel/payments/channels"
+        empty = await client.get(url)
+        assert empty.status_code == 200 and empty.text.count("Попыток: 0") == 3
+        body = {
+            "amount_minor": 125000,
+            "currency": "RUB",
+            "recipient": "demo",
+            "routing_strategy": "weighted",
+        }
+        headers = {"Idempotency-Key": "weighted-payment"}
+        created = await client.post("/payments", json=body, headers=headers)
+        assert created.status_code == 202
+        pid = created.json()["payment_id"]
+        await store_record(db, result_record((await commands(db, pid))[0]))
+        attempts = (await client.get(f"/payments/{pid}")).json()["attempts"]
+        assert [a["decision"]["strategy"] for a in attempts] == ["weighted", "weighted"]
+        replay = await client.post(f"/panel/api/payments/{pid}/repeat")
+        assert replay.status_code == 202 and replay.json()["payment_id"] == pid
+        changed = await client.post(
+            "/payments", json={**body, "routing_strategy": "cheapest"}, headers=headers
+        )
+        assert changed.status_code == 409
+        stats = await client.get(url)
+        assert stats.status_code == 200 and "Попыток: 1" in stats.text
+        assert "137 мс" in stats.text and "стартовая оценка" in stats.text

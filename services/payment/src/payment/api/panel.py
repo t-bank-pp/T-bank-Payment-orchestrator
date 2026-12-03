@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -12,6 +13,8 @@ from payment.api.schemas import PaymentStatus
 from payment.db.models import Payment
 from payment.db.queries import find_payment_with_attempts
 from payment.db.session import get_session
+from payment.routing import choose_route
+from payment.use_cases.route_payment import channel_metrics
 
 router = APIRouter(prefix="/panel/payments", include_in_schema=False)
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
@@ -94,6 +97,19 @@ async def panel_payments(
             "page": page,
             "has_next": len(rows) > PAGE_SIZE,
         },
+    )
+
+
+@router.get("/channels", response_class=HTMLResponse)
+async def channel_dashboard(request: Request, session: Session) -> HTMLResponse:
+    now = datetime.now(UTC)
+    metrics = await channel_metrics(session, now)
+    policies = request.app.state.settings.channels
+    candidates = choose_route(1, policies, strategy="weighted", summaries=metrics)["candidates"]
+    return templates.TemplateResponse(
+        request=request,
+        name="channels.html",
+        context={"metrics": metrics, "candidates": candidates, "now": now},
     )
 
 
